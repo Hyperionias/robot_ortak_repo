@@ -1,0 +1,96 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RobotTelemetryAndCommandProtocol",
+  "description": "YTÜ EEF ÇDTP Grup 27 - İki Tekerlekli Ev İçi Hasta Destek Robotu ile Mobil Değerlendirme Uygulaması (Modül D) Arasındaki Mikroservis Tabanlı, OWASP Güvenlikli 1 Hz Telemetri ve Çift Yönlü İletişim Protokolü Spesifikasyonu",
+  "version": "2.0.0",
+  "frequency_hz": 1,
+  "transports": [
+    "WSS (TLS 1.3 / mTLS WebSocket - Primary)",
+    "WS (Local AP Low-Latency WebSocket)",
+    "UDP (Datagram Real-Time Stream - Port 8888)",
+    "REST HTTPS (Health, Calibration & Config - Port 8443)"
+  ],
+  "security": {
+    "authentication": "Bearer JWT + HMAC-SHA256 Frame Signature",
+    "integrity": "CRC16-Modbus + HMAC-SHA256",
+    "replay_protection": "Monotonic packet_id + nonce + timestamp_ms (5000ms window)",
+    "rate_limiting": "Token Bucket (10 cmd/s, 5 telemetry/s)"
+  },
+  "rules": {
+    "telemetry_interval_ms": 1000,
+    "heartbeat_interval_ms": 500,
+    "max_disconnect_timeout_ms": 2000,
+    "distance_valid_range_meters": [0.8, 1.2],
+    "balance_target_duration_seconds": 30,
+    "charge_detection_max_seconds": 5.0,
+    "charge_turnoff_max_seconds": 2.0,
+    "command_reaction_max_seconds": 2.0,
+    "recovery_max_seconds": 10.0,
+    "max_pitch_fail_deg": 15.0,
+    "max_voltage_v": 24.0
+  },
+  "telemetry_packet_example": {
+    "timestamp_ms": 1730386800000,
+    "packet_id": 420,
+    "pitch_deg": 1.42,
+    "roll_deg": -0.15,
+    "yaw_deg": 45.2,
+    "battery_pct": 86,
+    "battery_voltage_v": 11.45,
+    "is_charging": false,
+    "hardware_chg_pin": 0,
+    "robot_state": "BALANCING",
+    "last_command": "CMD_FORWARD",
+    "command_latency_ms": 120,
+    "distance_traveled_m": 0.95,
+    "crc": 41205,
+    "hmac": "a8f5f167f44f4964e6c998dee827110c"
+  },
+  "command_packet_example": {
+    "command_id": "CMD-2026-0042",
+    "command": "CMD_FORWARD",
+    "params": {
+      "target_distance_m": 1.0,
+      "speed_limit_mps": 0.6
+    },
+    "timestamp_ms": 1730386800100,
+    "nonce": "9f86d081884c7d65",
+    "auth_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "hmac": "4b227777d4dd1fc61c6f884f48641d02"
+  },
+  "control_frames": [
+    "PING",
+    "PONG",
+    "ACK",
+    "NACK"
+  ],
+  "states": [
+    "IDLE",
+    "BALANCING",
+    "MOVING_FORWARD",
+    "MOVING_BACKWARD",
+    "TURNING_LEFT",
+    "TURNING_RIGHT",
+    "STATION_DOCKING",
+    "CHARGING",
+    "RECOVERING",
+    "FALLEN",
+    "EMERGENCY_STOP"
+  ],
+  "commands": [
+    "CMD_FORWARD",
+    "CMD_BACKWARD",
+    "CMD_LEFT",
+    "CMD_RIGHT",
+    "CMD_STOP",
+    "CMD_START_AUTODOCK",
+    "CMD_RESET",
+    "CMD_EMERGENCY_STOP"
+  ],
+  "evaluation_criteria_Ö4": {
+    "Ö4.1": "1 Hz sıklığında şarj ve eğim bilgisi alımı (kopma < 2 sn)",
+    "Ö4.2": "Kamera tabanlı yön ve hareket sınıflandırması (ArUco ID:42 + Optik Akış)",
+    "Ö4.3": "Seçilen görevin başarı durumunun otomatik değerlendirilmesi (Görev 1-4)",
+    "Ö4.4": "Zaman damgalı, değiştirilemez SHA-256 dijital sonuç raporu üretimi"
+  }
+}

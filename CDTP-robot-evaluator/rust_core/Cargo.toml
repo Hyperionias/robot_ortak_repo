@@ -1,0 +1,26 @@
+[package]
+name = "robot_core"
+version = "2.0.0"
+edition = "2021"
+description = "YTU EEF CDTP Grup 27 - Pure-Rust Core (AprilTag CV, Telemetry, Security, Arbiter, Report/PDF)"
+
+[lib]
+name = "robot_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+kornia-apriltag = "0.2.0"
+kornia-image = "0.2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+base64 = "0.22"
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+rand = "0.8"
+tokio = { version = "1.42", features = ["rt-multi-thread", "net", "time", "sync", "macros", "io-util"] }
+tokio-tungstenite = "0.26"
+futures-util = "0.3"
+krilla = "0.6"
+chrono = { version = "0.4", features = ["serde"] }

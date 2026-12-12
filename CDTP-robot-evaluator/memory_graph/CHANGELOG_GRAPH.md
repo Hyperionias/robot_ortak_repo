@@ -1,0 +1,45 @@
+# CHANGELOG GRAPH — Graf Hafıza Değişiklik Akışı
+
+> **Kural:** Yeni kayıtlar **EN ÜSTE** (reverse-chronological) eklenir. Her değişiklik sonrası 2–4 satırlık kompakt delta yazılır.
+
+---
+
+### Şablon
+```markdown
+## [YYYY-MM-DD] <Kısa Başlık>
+- **Değişen Düğümler:** `id1`, `id2`
+- **Özet:** <Ne değişti, hangi sözleşme/değişmez etkilendi>
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS) [+ çalıştırılan testler]
+```
+
+---
+
+## [2026-11-27] Kalıcı APK Derleyici (`build_and_install.ps1` / `telefona_kur.bat`) & Telefona Kurulum
+- **Değişen Düğümler:** `ops:build_and_install`, `ops:telefona_kur`, `cfg:gradle_properties`, `android:manifest`
+- **Özet:** `build_and_install.ps1` ve `telefona_kur.bat` oluşturuldu (`subst P:` + `FLUTTER_WINDOWS=false` + `udstmp`), `android/gradle.properties` içine `kotlin.incremental=false` eklendi; `AndroidManifest.xml` `camera.autofocus` kaydı işlendi; Release APK (27.02 MB) `rwizkbh64d9t9hkn` cihazına kuruldu.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS), `flutter analyze` + `flutter test` (25/25 PASS), `build_and_install.ps1 -Clean` (`adb install` Success).
+
+## [2026-11-27] Graf Tabanlı Hafıza Sistemi (`memory_graph/`) Kuruldu
+- **Değişen Düğümler:** `memory_graph/*`, `AGENTS.md`, `CLAUDE.md`, `.cursorrules`, `agent.md`, `memory.md`
+- **Özet:** 55 düğüm (36 Dart, 12 Rust, 7 Native/Config/Ops), 21 FFI export ve 7 alt-graftan oluşan `graph.json` + katmanlı Markdown görünümleri + `graph_tool.py` doğrulayıcısı ve zorunlu AI ajan kuralları eklendi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS)
+
+## [2026-11-27] Kamera 720p Sürekli AF, Dokunarak Odaklama ve Odak Kilidi
+- **Değişen Düğümler:** `dart:svc/aruco_camera_tracker`, `dart:widget/live_camera_panel`, `android:manifest`
+- **Özet:** Başlangıçta otomatik kilit yerine `ResolutionPreset.high` (720p), sürekli `FocusMode.auto`, `focusAt()`, `triggerAutoFocus()` ve `toggleFocusLock()` eklendi; `AndroidManifest.xml` içine `WAKE_LOCK` eklendi (henüz commit edilmemiş çalışma ağacı değişikliği).
+- **Doğrulama:** `git diff --stat` ile doğrulandı.
+
+## [2026-11-27] %100 Saf Rust Çekirdeğine Geçiş & 11 Denetim Maddesi
+- **Değişen Düğümler:** `rust:lib`, `rust:ffi`, `rust:vision`, `rust:arbiter`, `rust:transport`, `rust:security`, `rust:telemetry`, `rust:simulation`, `rust:report`, `rust:models`, `rust:constants`, `dart:rust/robot_core_bridge`, `cfg:pubspec`, `ops:build_and_install`
+- **Özet:** `opencv_dart`, `pdf`, `cryptography`, `crypto` paketleri kaldırıldı; AprilTag (`Tag36H11` ID `0`) + 3×3 homografi, Tokio ağ katmanı, OWASP, Görev 1–4 hakem, 60 Hz simülasyon ve `krilla` PDF/Ed25519 raporlama `rust_core/` altına taşınıp 21 C-ABI fonksiyonu ile bağlandı. `AUDIT_REPORT.md` içindeki 11 sorun çözüldü.
+- **Doğrulama:** `AUDIT_REPORT.md`, `memory.md`, `test/rust_ffi_bridge_test.dart`, `rust_core/tests/core_tests.rs`.
+
+## [2026-11-01] İlk Denetim Düzeltmeleri ve Kalıcı Kasa
+- **Değişen Düğümler:** `dart:ms/mission_arbiter`, `dart:ms/audit_report`, `dart:view/report_screen`
+- **Özet:** `forcePass` kaldırıldı; kanonik JSON SHA-256 + Ed25519 + hash zinciri ve kalıcı dosya kasası (`Documents/cdtp_grup27_raporlar`) kuruldu (yedek: `../yedek_mobil_2026-11-01/`).
+- **Doğrulama:** `memory.md` tarihçesi.
+
+## [2026-10-31] Faz 1–5 Temel Mimari, Simülasyon, Kamera, Hakem ve Raporlama
+- **Değişen Düğümler:** `dart:main`, `dart:core/*`, `dart:models/*`, `dart:views/*`, `dart:widgets/*`
+- **Özet:** Flutter iskeleti, 3 sekmeli `HomeScreen`, W-A-S-D simülasyon ekranı, canlı test izleme ve raporlama ekranları oluşturuldu.
+- **Doğrulama:** `tasks.md`, `memory.md` tarihçesi.

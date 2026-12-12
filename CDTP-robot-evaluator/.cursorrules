@@ -1,0 +1,6 @@
+# Cursor Kuralları — mobil uygulama/
+- Her görevde ÖNCE `memory_graph/INDEX.md` ve `AGENTS.md` dosyalarını oku; ardından yalnız ilgili `memory_graph/subgraphs/*.md` dosyalarını aç.
+- Etki analizi ve hızlı düğüm lookup için `py memory_graph/graph_tool.py --query <terim>` veya `--impact <id>` çalıştır.
+- Her kod, FFI, sabit, Android veya config değişikliğinde `memory_graph/graph.json`, ilgili `memory_graph/subgraphs/*.md` ve `memory_graph/CHANGELOG_GRAPH.md` dosyalarını güncellemek ZORUNLUDUR.
+- İşi bitirmeden önce `py memory_graph/graph_tool.py --verify` komutunun `0` döndüğünü doğrula.
+- Windows'ta yol `ç` karakteri içerdiğinden `flutter`/`gradle`/`ndk` komutlarını doğrudan çalıştırma; `build_and_install.ps1` veya `subst` kullan.

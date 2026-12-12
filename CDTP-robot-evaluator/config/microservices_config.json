@@ -1,0 +1,114 @@
+{
+  "architecture": "Microservices-Oriented Robotics Referee & Telemetry Platform",
+  "version": "2.0.0",
+  "project": "YTÜ EEF ÇDTP Grup 27 - Modül D",
+  "services": {
+    "api_gateway": {
+      "id": "svc-api-gateway",
+      "name": "API Gateway & OWASP Security Guard",
+      "enabled": true,
+      "rate_limit": {
+        "command_max_per_sec": 10,
+        "telemetry_max_per_sec": 5,
+        "burst_capacity": 15
+      },
+      "payload_limits": {
+        "max_bytes": 4096,
+        "max_json_depth": 6
+      }
+    },
+    "hardware_comm": {
+      "id": "svc-hardware-comm",
+      "name": "Wi-Fi Hardware Transport Microservice",
+      "protocols": ["WSS", "WS", "UDP", "TCP", "REST"],
+      "wifi_ap_ssid": "Robot_Grup27",
+      "endpoints": {
+        "ws_primary": "ws://192.168.4.1:8080/telemetry",
+        "wss_secure": "wss://192.168.4.1:8443/telemetry",
+        "udp_port": 8888,
+        "tcp_port": 8081,
+        "rest_base_url": "https://192.168.4.1:8443/api/v1"
+      },
+      "heartbeat": {
+        "interval_ms": 500,
+        "max_missed_pings": 3,
+        "disconnect_watchdog_ms": 2000
+      },
+      "reconnection": {
+        "initial_delay_ms": 500,
+        "max_delay_ms": 8000,
+        "backoff_multiplier": 2.0,
+        "jitter_ratio": 0.2,
+        "max_retries_before_circuit_break": 10
+      }
+    },
+    "telemetry_state": {
+      "id": "svc-telemetry-state",
+      "name": "State & 1Hz Telemetry Microservice",
+      "target_frequency_hz": 1.0,
+      "frequency_tolerance_ms": 100,
+      "max_disconnect_ms": 2000,
+      "rolling_window_size": 60
+    },
+    "vision_tracking": {
+      "id": "svc-vision-tracking",
+      "name": "Camera & ArUco Pose Tracking Microservice (Phase 3)",
+      "camera_resolution": "1280x720",
+      "min_fps": 15,
+      "target_fps": 30,
+      "aruco_dictionary": "DICT_4X4_50",
+      "aruco_marker_id": 42,
+      "aruco_marker_size_cm": 8.0,
+      "valid_distance_range_m": [0.8, 1.2]
+    },
+    "mission_arbiter": {
+      "id": "svc-mission-arbiter",
+      "name": "Automated Mission Referee & Rule Engine (Phase 4)",
+      "missions": {
+        "GÖREV_1": {
+          "static_balance_sec": 30.0,
+          "max_pitch_deg": 15.0,
+          "distance_min_m": 0.8,
+          "distance_max_m": 1.2,
+          "stop_hold_sec": 3.0,
+          "recovery_impulse_deg": 10.0,
+          "recovery_max_sec": 10.0
+        },
+        "GÖREV_2": {
+          "max_command_reaction_sec": 2.0,
+          "target_step_distance_m": 0.5,
+          "target_turn_deg": 90.0,
+          "turn_tolerance_deg": 20.0
+        },
+        "GÖREV_3": {
+          "dock_zone_radius_m": 0.30,
+          "dock_cone_angle_deg": 90.0,
+          "charge_on_max_sec": 5.0,
+          "charge_off_max_sec": 2.0
+        },
+        "GÖREV_4": {
+          "initial_wait_sec": 5.0,
+          "target_drive_m": 1.0,
+          "total_independent_trials": 4,
+          "points_per_trial": 5
+        }
+      }
+    },
+    "audit_report": {
+      "id": "svc-audit-report",
+      "name": "Cryptographic Seal & Immutable Report Microservice",
+      "hash_algorithm": "SHA-256",
+      "hmac_algorithm": "HMAC-SHA256",
+      "read_only_storage": true
+    }
+  },
+  "owasp_security": {
+    "tls_version": "TLSv1.3",
+    "mtls_required_in_production": true,
+    "pinned_cert_sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "token_ttl_seconds": 3600,
+    "replay_window_ms": 5000,
+    "require_crc16": true,
+    "require_hmac_signature": true
+  }
+}
