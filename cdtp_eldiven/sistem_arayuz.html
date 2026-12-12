@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>ÇDTP Eldiven → Robot Sistem Arayüzü</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body{font-family:system-ui,Segoe UI,sans-serif;background:#f4f5f7;color:#1d1f23;margin:0;padding:20px}
+  .kap{max-width:1100px;margin:auto}
+  h1{font-size:20px;font-weight:600;margin:0 0 14px}
+  .akis{display:grid;grid-template-columns:1fr 220px 1fr;gap:14px;align-items:stretch}
+  .kart{background:#fff;border:1px solid #e1e3e8;border-radius:12px;padding:16px}
+  .baslik{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .baslik h2{font-size:16px;font-weight:600;margin:0}
+  button{font:inherit;font-size:14px;padding:7px 14px;border-radius:8px;border:1px solid #2f6fe0;background:#2f6fe0;color:#fff;cursor:pointer}
+  button.kes{background:#fff;color:#2f6fe0}
+  .durum{font-size:13px;color:#666;margin-bottom:10px}
+  .nokta{display:inline-block;width:9px;height:9px;border-radius:50%;background:#bbb;margin-right:6px}
+  .ok{background:#1d9e75}.kotu{background:#e24b4a}.bekle{background:#ef9f27}
+  .komut{font-size:42px;font-weight:700;text-align:center;padding:4px 0}
+  .ikon{font-size:34px;text-align:center;height:38px}
+  .alt{font-size:13px;color:#666;text-align:center}
+  .rozet{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .acik{background:#e1f5ee;color:#085041}.kapali{background:#eceef1;color:#555}
+  .parmaklar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .parmak{text-align:center;font-size:13px;color:#555}
+  .cubuk{height:110px;width:40px;margin:6px auto;background:#eef0f3;border-radius:6px;position:relative;overflow:hidden}
+  .dolgu{position:absolute;bottom:0;left:0;right:0;background:#7f77dd;transition:height .1s}
+  .dolgu.b{background:#d85a30}
+  .esik{position:absolute;left:0;right:0;bottom:50%;border-top:2px dashed #444;opacity:.45}
+  .deger{font-weight:600;color:#1d1f23}
+  .orta{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .radyo{font-size:13px;color:#555;margin-bottom:8px}
+  .hat{width:100%;height:8px;background:#eceef1;border-radius:4px;position:relative;overflow:hidden;margin:6px 0 12px}
+  .paket{position:absolute;top:0;width:24px;height:8px;border-radius:4px;background:#1d9e75;animation:git 0.6s linear infinite}
+  .hat.yok .paket{display:none}
+  @keyframes git{from{left:-24px}to{left:100%}}
+  .ist{font-size:13px;line-height:1.8}
+  .ist b{font-size:15px}
+  .uyari{margin-top:10px;font-size:13px;font-weight:600;color:#a32d2d;min-height:18px}
+  .esles{margin-top:8px;font-size:13px;font-weight:600}
+  pre{background:#16181c;color:#cfe3d8;border-radius:8px;padding:8px;height:120px;overflow:auto;font-size:11px;margin:10px 0 0}
+  .not{font-size:12px;color:#777;margin-top:12px}
+  @media(max-width:860px){.akis{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="kap">
+  <h1>ÇDTP Eldiven → Robot Sistem Arayüzü</h1>
+  <div class="akis">
+
+    <div class="kart">
+      <div class="baslik"><h2>Eldiven ESP (gönderici)</h2><button id="bE">Bağlan</button></div>
+      <div class="durum"><span class="nokta" id="nE"></span><span id="dE">Bağlı değil</span></div>
+      <div class="ikon" id="iE">■</div>
+      <div class="komut" id="kE">DUR</div>
+      <div class="alt">Gönderilen komut · Mod: <span class="rozet kapali" id="mE">KAPALI</span></div>
+      <div class="parmaklar" id="pE"></div>
+      <pre id="lE"></pre>
+    </div>
+
+    <div class="kart orta">
+      <div class="radyo">ESP-NOW kablosuz</div>
+      <div class="hat yok" id="hat"><div class="paket"></div></div>
+      <div class="ist">
+        Durum: <b id="bag">—</b><br>
+        Alınan paket: <b id="alinan">0</b><br>
+        Kayıp paket: <b id="kayip">0</b><br>
+        Kayıp oranı: <b id="oran">—</b><br>
+        Hız: <b id="hiz">—</b>
+      </div>
+      <div class="esles" id="esles"></div>
+    </div>
+
+    <div class="kart">
+      <div class="baslik"><h2>Robot ESP (alıcı)</h2><button id="bR">Bağlan</button></div>
+      <div class="durum"><span class="nokta" id="nR"></span><span id="dR">Bağlı değil</span></div>
+      <div class="ikon" id="iR">■</div>
+      <div class="komut" id="kR">DUR</div>
+      <div class="alt">Robota giden komut · Mod: <span class="rozet kapali" id="mR">KAPALI</span></div>
+      <div class="parmaklar" id="pR"></div>
+      <div class="uyari" id="uyari"></div>
+      <pre id="lR"></pre>
+    </div>
+
+  </div>
+  <div class="not">Chrome veya Edge ile açın. Arduino IDE'nin Serial Monitor'ü kapalı olmalı. İlk seferde her paneldeki "Bağlan" ile portu seçin (eldiven COM7, robot COM8); sonraki açılışlarda ve ESP takıldığında otomatik bağlanır, hangisinin eldiven hangisinin robot olduğunu kendisi tanır. Sadece robot ESP'si bağlıyken de çalışır: eldiven pil/powerbank ile beslenebilir.</div>
+</div>
+
+<script>
+const ESIK = 45, MAKS = 90;
+const IKON = {ILERI:"▲", GERI:"▼", SAG:"▶", SOL:"◀", DUR:"■"};
+const AD = ["İşaret", "Orta", "Yüzük"];
+const $ = id => document.getElementById(id);
+
+for (const p of ["E", "R"]) {
+  $("p"+p).innerHTML = AD.map((a, i) =>
+    `<div class="parmak">${a}<div class="cubuk"><div class="esik"></div><div class="dolgu" id="d${p}${i}"></div></div><div class="deger" id="v${p}${i}">–</div></div>`).join("");
+}
+
+const taraf = {
+  E: { port: null, okuyucu: null, son: 0, komut: null },
+  R: { port: null, okuyucu: null, son: 0, komut: null, sonPaketZaman: 0, alinanGecmis: [] }
+};
+
+function durum(p, yazi, sinif) { $("d"+p).textContent = yazi; $("n"+p).className = "nokta " + (sinif || ""); }
+function logla(p, s) {
+  const l = $("l"+p); l.textContent += s + "\n";
+  if (l.textContent.length > 15000) l.textContent = l.textContent.slice(-10000);
+  l.scrollTop = l.scrollHeight;
+}
+function komut(p, k) {
+  k = (k || "DUR").trim(); taraf[p].komut = k;
+  $("k"+p).textContent = k; $("i"+p).textContent = IKON[k] || "?";
+  eslesme();
+}
+function mod(p, a) { const m = $("m"+p); m.textContent = a ? "AÇIK" : "KAPALI"; m.className = "rozet " + (a ? "acik" : "kapali"); }
+function acilar(p, d) {
+  d.forEach((v, i) => {
+    const a = Math.abs(v), el = $("d"+p+i);
+    el.style.height = Math.min(a, MAKS) / MAKS * 100 + "%";
+    el.className = "dolgu" + (a > ESIK ? " b" : "");
+    $("v"+p+i).textContent = v.toFixed(0) + "°";
+  });
+}
+function eslesme() {
+  const e = taraf.E, r = taraf.R, el = $("esles");
+  if (!e.port || !r.port) { el.textContent = ""; return; }
+  if (e.komut === r.komut) { el.textContent = "✓ Gönderilen ve alınan komut aynı"; el.style.color = "#0f6e56"; }
+  else { el.textContent = "… komut iletiliyor"; el.style.color = "#854f0b"; }
+}
+
+function satir(p, s) {
+  s = s.trim(); if (!s) return;
+  const t = taraf[p];
+  if (s.startsWith("VERI:")) {
+    const x = s.slice(5).split(",");
+    if (x.length >= 5) {
+      acilar(p, x.slice(0, 3).map(Number)); mod(p, x[3] === "1"); komut(p, x[4]); t.son = Date.now();
+      if (p === "R" && x.length >= 7) radyo(+x[5], +x[6]);
+    }
+    return;
+  }
+  logla(p, s);
+  if (s.startsWith("KOMUT:")) { komut(p, s.slice(6)); t.son = Date.now(); }
+  const m = s.match(/I:\s*(-?[\d.]+)\s*O:\s*(-?[\d.]+)\s*Y:\s*(-?[\d.]+)\s*mod:(\d)\s*->\s*(\w+)/);
+  if (m) { acilar(p, [+m[1], +m[2], +m[3]]); mod(p, m[4] === "1"); komut(p, m[5]); t.son = Date.now(); }
+  if (s.includes("Komut modu ACIK")) mod(p, true);
+  if (s.includes("Komut modu KAPALI")) mod(p, false);
+  if (p === "R" && s.includes("koptu")) { $("uyari").textContent = "⚠ Eldiven sinyali koptu — robot DUR"; }
+  if (p === "R" && s.includes("baglandi")) { $("uyari").textContent = ""; }
+}
+
+function radyo(alinan, kayip) {
+  const r = taraf.R, simdi = Date.now();
+  r.sonPaketZaman = simdi;
+  r.alinanGecmis.push([simdi, alinan]);
+  while (r.alinanGecmis.length && simdi - r.alinanGecmis[0][0] > 2000) r.alinanGecmis.shift();
+  $("alinan").textContent = alinan; $("kayip").textContent = kayip;
+  const top = alinan + kayip; $("oran").textContent = top ? (kayip / top * 100).toFixed(1) + " %" : "—";
+  if (r.alinanGecmis.length > 1) {
+    const [t0, a0] = r.alinanGecmis[0], dt = (simdi - t0) / 1000;
+    if (dt > 0.3) $("hiz").textContent = ((alinan - a0) / dt).toFixed(0) + " paket/sn";
+  }
+}
+
+// --- USB bağlantısı: izinli portlara otomatik bağlan, eldiven/robot'u veriden tanı ---
+function tani(s) {
+  if (s.startsWith("VERI:")) return s.split(",").length >= 7 ? "R" : "E";
+  if (s.startsWith("KOMUT:") || s.includes("Robot MAC") || s.includes("baglandi") || s.includes("koptu")) return "R";
+  if (s.includes("Eldiven MAC") || s.includes("IMU:") || s.includes("Multiplexer") || /^I:\s*-?\d/.test(s)) return "E";
+  return null;
+}
+const acikPortlar = new Set();
+
+async function portuOku(port, istenen) {
+  if (acikPortlar.has(port)) return;
+  try { if (!port.readable) await port.open({ baudRate: 115200 }); }
+  catch (e) { if (istenen) logla(istenen, "Bağlanılamadı: " + e.message + " (Serial Monitor açık olabilir)"); return; }
+  acikPortlar.add(port);
+  const coz = new TextDecoderStream(); port.readable.pipeTo(coz.writable).catch(() => {});
+  const okuyucu = coz.readable.getReader();
+  let p = null, tampon = "", bekleyen = [];
+  const ata = (yeniP) => {
+    p = yeniP; const t = taraf[p];
+    t.port = port; t.okuyucu = okuyucu;
+    durum(p, "Bağlı", "ok"); $("b"+p).textContent = "Kes"; $("b"+p).className = "kes";
+    bekleyen.forEach(x => satir(p, x)); bekleyen = [];
+  };
+  if (istenen && !taraf[istenen].port) ata(istenen);
+  try {
+    while (true) {
+      const { value, done } = await okuyucu.read(); if (done) break;
+      tampon += value; const sat = tampon.split("\n"); tampon = sat.pop();
+      for (const x of sat) {
+        const tur = tani(x.trim());
+        if (!p) {
+          if (tur && !taraf[tur].port) ata(tur);
+          else { bekleyen.push(x); if (bekleyen.length > 50) bekleyen.shift(); continue; }
+        } else if (tur && tur !== p && !taraf[tur].port) {
+          // yanlış panele atanmış: doğru panele taşı
+          const eski = p; taraf[eski].port = null; taraf[eski].okuyucu = null; kesildi(eski); ata(tur);
+        }
+        satir(p, x);
+      }
+    }
+  } catch (e) { if (p) logla(p, "Okuma durdu: " + e.message); }
+  acikPortlar.delete(port);
+  try { await port.close(); } catch (e) {}
+  if (p && taraf[p].port === port) kesildi(p);
+}
+
+async function baglan(p) {
+  const t = taraf[p];
+  if (t.port) { await kes(p); return; }
+  if (!("serial" in navigator)) { alert("Bu tarayıcı Web Serial desteklemiyor. Chrome veya Edge ile açın."); return; }
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch (e) { return; }
+  portuOku(port, p);
+}
+async function kes(p) {
+  const t = taraf[p];
+  try { if (t.okuyucu) await t.okuyucu.cancel(); } catch (e) {}
+  kesildi(p);
+}
+function kesildi(p) {
+  const t = taraf[p]; t.port = null; t.okuyucu = null; t.son = 0;
+  durum(p, "Bağlı değil"); $("b"+p).textContent = "Bağlan"; $("b"+p).className = ""; eslesme();
+}
+$("bE").onclick = () => baglan("E");
+$("bR").onclick = () => baglan("R");
+
+async function otomatik() {
+  if (!("serial" in navigator)) return;
+  for (const port of await navigator.serial.getPorts()) portuOku(port, null);
+}
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("connect", e => setTimeout(() => portuOku(e.target, null), 1500));
+  otomatik();
+}
+
+setInterval(() => {
+  const simdi = Date.now();
+  for (const p of ["E", "R"]) {
+    const t = taraf[p];
+    if (t.port && t.son && simdi - t.son > 1000) durum(p, "Bağlı — veri gelmiyor", "kotu");
+    else if (t.port && t.son) durum(p, "Bağlı — veri geliyor", "ok");
+  }
+  const r = taraf.R, canli = r.port && r.sonPaketZaman && simdi - r.sonPaketZaman < 500;
+  $("hat").className = "hat" + (canli ? "" : " yok");
+  $("bag").textContent = !r.port ? "Robot ESP bağlı değil" : canli ? "Bağlı" : "Sinyal yok";
+  $("bag").style.color = canli ? "#0f6e56" : "#a32d2d";
+  if (!canli && r.port) $("hiz").textContent = "0 paket/sn";
+}, 300);
+</script>
+</body>
+</html>

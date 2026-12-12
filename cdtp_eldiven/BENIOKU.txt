@@ -1,0 +1,47 @@
+ÇDTP ELDİVEN - ROBOT SİSTEMİ
+============================
+
+KLASÖRLER
+  eldiven_3imu/eldiven_3imu.ino  -> Eldiven ESP32-C3'e yüklenir (gönderici, COM7)
+  robot_alici/robot_alici.ino    -> Robot ESP32-C3'e yüklenir (alıcı, COM8)
+  sistem_arayuz.html             -> Eldiven + kablosuz bağlantı + robot birlikte izleme
+  eldiven_arayuz.html            -> Tek ESP'yi izleyen basit arayüz
+  eski/                          -> Önceki denemeler (tek IMU, 6 IMU) - kullanılmıyor
+
+ARDUINO IDE AYARLARI (iki ESP için de)
+  Board Manager URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+  Tools -> Board -> esp32 -> ESP32C3 Dev Module
+  Tools -> USB CDC On Boot -> Enabled
+  Serial Monitor hızı: 115200
+
+ELDİVEN BAĞLANTILARI (ESP32-C3 + TCA9548A + 3x MPU6050)
+  C3 3V3  -> breadboard + hattı      C3 GND -> breadboard - hattı
+  C3 GPIO6 -> TCA SDA                C3 GPIO7 -> TCA SCL
+  TCA VIN -> +, TCA GND -> -, TCA A0/A1/A2 -> GND (adres 0x70)
+  İşaret IMU : SDA -> SD0, SCL -> SC0
+  Orta IMU   : SDA -> SD1, SCL -> SC1
+  Yüzük IMU  : SDA -> SD2, SCL -> SC2
+  Tüm IMU'lar: VCC -> +, GND -> -, AD0 boş veya GND (adres 0x68)
+
+ROBOT ESP
+  Sadece USB ile beslenir. Komutları seri porta "KOMUT:ILERI" şeklinde yazar
+  (Raspberry Pi buradan okuyacak). 300 ms sinyal gelmezse "KOMUT:DUR".
+
+HABERLEŞME
+  ESP-NOW, yayın adresi (FF:FF:FF:FF:FF:FF). Eşleştirme / MAC gerekmez.
+  Eldiven 10 paket/sn gönderir.
+
+KULLANIM (komutlar)
+  Açılışta 3 sn eli açık, düz ve sabit tut (kalibrasyon).
+  Yumruk yap, 1 sn tut     -> komut modu AÇ/KAPA (karttaki LED)
+  Sadece işaret bükülü     -> ILERI
+  İşaret + orta bükülü     -> GERI
+  Sadece orta bükülü       -> SAG
+  Sadece yüzük bükülü      -> SOL
+  El açık / diğer          -> DUR
+  Bükülü eşiği 45° (kodda ESIK_ON). 15 sn DUR kalırsa mod kapanır.
+
+ARAYÜZ
+  HTML dosyasını Chrome veya Edge ile aç (Claude önizlemesinde çalışmaz).
+  Arduino IDE'nin Serial Monitor'ü kapalı olmalı (portu kilitler).
+  İlk seferde "Bağlan" ile portu seç; sonra otomatik bağlanır.
