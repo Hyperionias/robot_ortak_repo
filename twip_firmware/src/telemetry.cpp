@@ -1,63 +1,68 @@
 #include "telemetry.h"
+#include "wifi_link.h"
+#include <string.h>
 
 void Telemetry::begin() {
     Serial.begin(115200);
 }
 
-void Telemetry::pollSerialCommands(RobotMode& mode, float& deltaX, float& deltaPsi,
-                                   float& duration, bool& hasNewMove) {
-    hasNewMove = false;
-    if (!Serial.available()) return;
+bool Telemetry::pollSerialCommands(RobotCommand& outCmd) {
+    while (Serial.available()) {
+        char c = (char)Serial.read();
 
-    char cmd = (char)Serial.read();
-    if (cmd == '\n' || cmd == '\r' || cmd == ' ') return;
+        if (c == '\r' || c == '\n') {
+            if (_lineLen > 0) {
+                _lineBuf[_lineLen] = '\0';
+                _lineLen = 0;
 
-    if (cmd == 'f' || cmd == 'F') {
-        if (mode == RobotMode::BALANCE) {
-            deltaX = 0.50f; deltaPsi = 0.0f; duration = 2.5f;
-            hasNewMove = true;
-            Serial.println(F("CMD: +0.50 m ileri S-Curve"));
+                // robot_alici.ino uyumlu "KOMUT:..." satirlari
+                if (strncmp(_lineBuf, "KOMUT:", 6) == 0) {
+                    const char* k = _lineBuf + 6;
+                    outCmd = {};
+                    outCmd.source = CmdSource::SERIAL_USB;
+                    outCmd.receivedMs = millis();
+                    if (strcmp(k, "ILERI") == 0)     { outCmd.type = CmdType::FORWARD;  return true; }
+                    if (strcmp(k, "GERI") == 0)      { outCmd.type = CmdType::BACKWARD; return true; }
+                    if (strcmp(k, "SOL") == 0)       { outCmd.type = CmdType::LEFT;     return true; }
+                    if (strcmp(k, "SAG") == 0)       { outCmd.type = CmdType::RIGHT;    return true; }
+                    if (strcmp(k, "DUR") == 0)       { outCmd.type = CmdType::STOP;     return true; }
+                }
+            }
+            continue;
         }
-    } else if (cmd == 'b' || cmd == 'B') {
-        if (mode == RobotMode::BALANCE) {
-            deltaX = -0.30f; deltaPsi = 0.0f; duration = 2.0f;
-            hasNewMove = true;
-            Serial.println(F("CMD: -0.30 m geri S-Curve"));
+
+        // Eger "KOMUT:" satir tamponu aktifse veya 'K' ile baslayan metin geliyorsa satir biriktir
+        if (_lineLen > 0 || c == 'K') {
+            if (_lineLen + 1 < sizeof(_lineBuf)) {
+                _lineBuf[_lineLen++] = c;
+            } else {
+                _lineLen = 0;
+            }
+            continue;
         }
-    } else if (cmd == 'l' || cmd == 'L') {
-        if (mode == RobotMode::BALANCE) {
-            deltaX = 0.0f; deltaPsi = 90.0f * DEG_TO_RAD; duration = 1.5f;
-            hasNewMove = true;
-            Serial.println(F("CMD: +90 deg sola S-Curve"));
-        }
-    } else if (cmd == 'k' || cmd == 'K') {
-        if (mode == RobotMode::BALANCE) {
-            deltaX = 0.0f; deltaPsi = -90.0f * DEG_TO_RAD; duration = 1.5f;
-            hasNewMove = true;
-            Serial.println(F("CMD: -90 deg saga S-Curve"));
-        }
-    } else if (cmd == 'd' || cmd == 'D') {
-        if (mode == RobotMode::BALANCE) {
-            mode = RobotMode::DOCKING;
-            Serial.println(F("CMD: Sarj istasyonu (DOCKING) modu aktif"));
-        } else {
-            Serial.println(F("UYARI: DOCKING yalnizca BALANCE modunda baslatilabilir."));
-        }
-    } else if (cmd == 'x' || cmd == 'X') {
-        if (mode != RobotMode::FAULT) {
-            mode = RobotMode::IDLE;
-            Serial.println(F("CMD: Durduruldu -> IDLE"));
-        }
+
+        if (c == ' ') continue;
+
+        outCmd = {};
+        outCmd.source = CmdSource::SERIAL_USB;
+        outCmd.receivedMs = millis();
+
+        if (c == 'f' || c == 'F')      { outCmd.type = CmdType::FORWARD; outCmd.targetDistanceM = 0.50f; return true; }
+        if (c == 'b' || c == 'B')      { outCmd.type = CmdType::BACKWARD; outCmd.targetDistanceM = 0.50f; return true; }
+        if (c == 'l' || c == 'L')      { outCmd.type = CmdType::LEFT; outCmd.targetAngleDeg = 90.0f; return true; }
+        if (c == 'k')                  { outCmd.type = CmdType::RIGHT; outCmd.targetAngleDeg = 90.0f; return true; }
+        if (c == '1')                  { outCmd.type = CmdType::FORWARD; outCmd.targetDistanceM = 1.00f; outCmd.durationSec = 4.0f; return true; }
+        if (c == '2')                  { outCmd.type = CmdType::BACKWARD; outCmd.targetDistanceM = 1.00f; outCmd.durationSec = 4.0f; return true; }
+        if (c == 's' || c == 'S')      { outCmd.type = CmdType::STOP; return true; }
+        if (c == 'd' || c == 'D')      { outCmd.type = CmdType::START_AUTODOCK; return true; }
+        if (c == 'r' || c == 'R')      { outCmd.type = CmdType::RESET; return true; }
+        if (c == 'x' || c == 'X')      { outCmd.type = CmdType::EMERGENCY_STOP; return true; }
     }
+    return false;
 }
 
-void Telemetry::sendStatus1Hz(RobotMode mode, const StateVector& st, bool isCharging) {
-    const char* modeStr = "IDLE";
-    if      (mode == RobotMode::BALANCE)  modeStr = "BALANCE";
-    else if (mode == RobotMode::DOCKING)  modeStr = "DOCKING";
-    else if (mode == RobotMode::CHARGING) modeStr = "CHARGING";
-    else if (mode == RobotMode::FAULT)    modeStr = "FAULT";
-
+void Telemetry::sendStatus1Hz(const TelemetrySnapshot& snap) {
+    const char* stateStr = robotStateWireName(snap.mode, snap.motionDir, snap.isRecovering);
     Serial.printf("MODE:%s | x:%.3fm | th:%.2fdeg | psi:%.1fdeg | CHG:%d\n",
-                  modeStr, st.x, st.theta * RAD_TO_DEG, st.psi * RAD_TO_DEG, isCharging ? 1 : 0);
+                  stateStr, snap.distanceM, snap.pitchDeg, snap.yawDeg, snap.hardwareChgPin);
 }

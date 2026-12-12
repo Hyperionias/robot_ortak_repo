@@ -11,6 +11,14 @@ bool IrDocking::isHardwareCharging() const {
     return digitalRead(Pins::CHG_STAT) == LOW;
 }
 
+bool IrDocking::isBeaconDetected() const {
+    return (digitalRead(Pins::IR_DOCK_L) == LOW) && (digitalRead(Pins::IR_DOCK_R) == LOW);
+}
+
+bool IrDocking::isAnyBeaconDetected() const {
+    return (digitalRead(Pins::IR_DOCK_L) == LOW) || (digitalRead(Pins::IR_DOCK_R) == LOW);
+}
+
 void IrDocking::update(float& outStepX, float& outStepPsi, bool& outDocked) {
     _irLeft  = (digitalRead(Pins::IR_DOCK_L) == LOW);
     _irRight = (digitalRead(Pins::IR_DOCK_R) == LOW);

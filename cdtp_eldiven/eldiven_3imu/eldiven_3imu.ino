@@ -17,6 +17,7 @@
 #include <Wire.h>
 #include <WiFi.h>
 #include <esp_now.h>
+#include <esp_wifi.h>
 
 #define LED_PIN 8          // C3 SuperMini mavi LED (ters mantık: LOW = yanık)
 #define LED_ACIK LOW
@@ -43,6 +44,7 @@ const unsigned long YUMRUK_MS = 1000;
 const unsigned long HAREKETSIZ_MS = 15000;
 const unsigned long SUSKUN_MS = 800;
 const unsigned long GONDER_MS = 100;       // komut değişmese de 10 Hz gönder (alıcı failsafe için)
+const uint8_t ESPNOW_KANAL = 1;            // twip_firmware SoftAP kanalı ile eşleşmeli
 
 uint8_t yayin[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
@@ -165,10 +167,11 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.disconnect();
+  esp_wifi_set_channel(ESPNOW_KANAL, WIFI_SECOND_CHAN_NONE);
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW baslatilamadi!");
   esp_now_peer_info_t es = {};
   memcpy(es.peer_addr, yayin, 6);
-  es.channel = 0;
+  es.channel = ESPNOW_KANAL;
   es.encrypt = false;
   esp_now_add_peer(&es);
   Serial.print("Eldiven MAC: "); Serial.println(WiFi.macAddress());

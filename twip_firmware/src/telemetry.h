@@ -5,6 +5,10 @@
 class Telemetry {
 public:
     void begin();
-    void pollSerialCommands(RobotMode& mode, float& cmdDeltaX, float& cmdDeltaPsi, float& cmdDur, bool& hasNewMove);
-    void sendStatus1Hz(RobotMode mode, const StateVector& st, bool isCharging);
+    bool pollSerialCommands(RobotCommand& outCmd);
+    void sendStatus1Hz(const TelemetrySnapshot& snap);
+
+private:
+    char   _lineBuf[64] = {};
+    size_t _lineLen     = 0;
 };

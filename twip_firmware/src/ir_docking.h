@@ -6,6 +6,8 @@ public:
     void begin();
     void update(float& outStepX, float& outStepPsi, bool& outDocked);
     bool isHardwareCharging() const;
+    bool isBeaconDetected() const;
+    bool isAnyBeaconDetected() const;
 
 private:
     bool _irLeft  = false;

@@ -2,21 +2,47 @@
 #include "config.h"
 #include <math.h>
 
+#if ESP_ARDUINO_VERSION_MAJOR < 3
+static constexpr uint8_t CH_L_RPWM = 0;
+static constexpr uint8_t CH_L_LPWM = 1;
+static constexpr uint8_t CH_R_RPWM = 2;
+static constexpr uint8_t CH_R_LPWM = 3;
+#endif
+
 void MotorDriver::begin() {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
     // Arduino-ESP32 v3.x LEDC API: ledcAttach(pin, freq, resolution)
     ledcAttach(Pins::MOT_L_RPWM, PWM_FREQ, PWM_RES);
     ledcAttach(Pins::MOT_L_LPWM, PWM_FREQ, PWM_RES);
     ledcAttach(Pins::MOT_R_RPWM, PWM_FREQ, PWM_RES);
     ledcAttach(Pins::MOT_R_LPWM, PWM_FREQ, PWM_RES);
+#else
+    // Arduino-ESP32 v2.x LEDC API: ledcSetup(channel, freq, res) + ledcAttachPin(pin, channel)
+    ledcSetup(CH_L_RPWM, PWM_FREQ, PWM_RES);
+    ledcSetup(CH_L_LPWM, PWM_FREQ, PWM_RES);
+    ledcSetup(CH_R_RPWM, PWM_FREQ, PWM_RES);
+    ledcSetup(CH_R_LPWM, PWM_FREQ, PWM_RES);
+    ledcAttachPin(Pins::MOT_L_RPWM, CH_L_RPWM);
+    ledcAttachPin(Pins::MOT_L_LPWM, CH_L_LPWM);
+    ledcAttachPin(Pins::MOT_R_RPWM, CH_R_RPWM);
+    ledcAttachPin(Pins::MOT_R_LPWM, CH_R_LPWM);
+#endif
 
     stopAll();
 }
 
 void MotorDriver::stopAll() {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
     ledcWrite(Pins::MOT_L_RPWM, 0);
     ledcWrite(Pins::MOT_L_LPWM, 0);
     ledcWrite(Pins::MOT_R_RPWM, 0);
     ledcWrite(Pins::MOT_R_LPWM, 0);
+#else
+    ledcWrite(CH_L_RPWM, 0);
+    ledcWrite(CH_L_LPWM, 0);
+    ledcWrite(CH_R_RPWM, 0);
+    ledcWrite(CH_R_LPWM, 0);
+#endif
 }
 
 void MotorDriver::writeChannel(uint8_t pinFwd, uint8_t pinRev, float voltage) {
@@ -36,8 +62,13 @@ void MotorDriver::writeChannel(uint8_t pinFwd, uint8_t pinRev, float voltage) {
 }
 
 void MotorDriver::setDirectVoltage(float V_L, float V_R) {
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
     writeChannel(Pins::MOT_L_RPWM, Pins::MOT_L_LPWM, V_L);
     writeChannel(Pins::MOT_R_RPWM, Pins::MOT_R_LPWM, V_R);
+#else
+    writeChannel(CH_L_RPWM, CH_L_LPWM, V_L);
+    writeChannel(CH_R_RPWM, CH_R_LPWM, V_R);
+#endif
 }
 
 void MotorDriver::applyTorque(float T_sum, float T_diff, const StateVector& st, ControlCmd& outCmd) {

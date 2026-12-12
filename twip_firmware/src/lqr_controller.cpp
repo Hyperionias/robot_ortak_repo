@@ -1,12 +1,16 @@
 #include "lqr_controller.h"
 #include "config.h"
+#include <math.h>
 
 void LqrController::reset() {
     _uHistD[0] = _uHistD[1] = 0.0f;
     _uHistY[0] = _uHistY[1] = 0.0f;
     _xStart = _xGoal = _xRefCurr = 0.0f;
     _psiStart = _psiGoal = _psiRefCurr = 0.0f;
+    _trajElapsed = 0.0f;
+    _trajDuration = 0.0f;
     _trajActive = false;
+    _activeDir = MotionDir::NONE;
 }
 
 void LqrController::startMove(float deltaX, float deltaPsi, float durationSec) {
@@ -17,6 +21,37 @@ void LqrController::startMove(float deltaX, float deltaPsi, float durationSec) {
     _trajElapsed  = 0.0f;
     _trajDuration = max(durationSec, 0.5f);
     _trajActive   = true;
+
+    if (fabsf(deltaPsi) > fabsf(deltaX) && fabsf(deltaPsi) > 0.01f) {
+        _activeDir = (deltaPsi > 0.0f) ? MotionDir::TURN_LEFT : MotionDir::TURN_RIGHT;
+    } else if (fabsf(deltaX) > 0.01f) {
+        _activeDir = (deltaX > 0.0f) ? MotionDir::FORWARD : MotionDir::BACKWARD;
+    } else {
+        _activeDir = MotionDir::NONE;
+        _trajActive = false;
+    }
+}
+
+void LqrController::holdPosition(float currentX, float currentPsi) {
+    _xStart       = currentX;
+    _xGoal        = currentX;
+    _xRefCurr     = currentX;
+    _psiStart     = currentPsi;
+    _psiGoal      = currentPsi;
+    _psiRefCurr   = currentPsi;
+    _trajElapsed  = 0.0f;
+    _trajDuration = 0.0f;
+    _trajActive   = false;
+    _activeDir    = MotionDir::NONE;
+}
+
+void LqrController::nudgeRef(float stepX, float stepPsi) {
+    _trajActive = false;
+    _activeDir  = MotionDir::NONE;
+    _xRefCurr   += stepX;
+    _psiRefCurr += stepPsi;
+    _xStart      = _xGoal   = _xRefCurr;
+    _psiStart    = _psiGoal = _psiRefCurr;
 }
 
 void LqrController::updateTrajectory(float dt) {
@@ -27,6 +62,7 @@ void LqrController::updateTrajectory(float dt) {
         _xRefCurr   = _xGoal;
         _psiRefCurr = _psiGoal;
         _trajActive = false;
+        _activeDir  = MotionDir::NONE;
         return;
     }
 
