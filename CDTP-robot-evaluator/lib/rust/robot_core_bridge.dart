@@ -57,7 +57,7 @@ class RobotCoreBridge {
   factory RobotCoreBridge({
     String? vaultDir,
     String? sharedSecret,
-    bool requireHmac = false,
+    bool requireHmac = true,
   }) {
     return _instance ??= RobotCoreBridge._internal(
       vaultDir: vaultDir,
@@ -97,7 +97,7 @@ class RobotCoreBridge {
   RobotCoreBridge._internal({
     String? vaultDir,
     String? sharedSecret,
-    bool requireHmac = false,
+    bool requireHmac = true,
   }) : _lib = _openLibrary() {
     _freeStr = _lib.lookupFunction<_FreeStrNative, _FreeStrDart>('robot_core_free_string');
     _create = _lib.lookupFunction<_CreateNative, _CreateDart>('robot_core_create');
@@ -163,9 +163,35 @@ class RobotCoreBridge {
       return DynamicLibrary.open('robot_core.dll');
     }
     if (Platform.isLinux) {
+      final sep = Platform.pathSeparator;
+      final cwd = Directory.current.path;
+      final candidates = [
+        '$cwd${sep}rust_core${sep}target${sep}release${sep}librobot_core.so',
+        '$cwd${sep}rust_core${sep}target${sep}debug${sep}librobot_core.so',
+        '$cwd${sep}librobot_core.so',
+        'librobot_core.so',
+      ];
+      for (final p in candidates) {
+        if (File(p).existsSync()) {
+          return DynamicLibrary.open(p);
+        }
+      }
       return DynamicLibrary.open('librobot_core.so');
     }
     if (Platform.isMacOS) {
+      final sep = Platform.pathSeparator;
+      final cwd = Directory.current.path;
+      final candidates = [
+        '$cwd${sep}rust_core${sep}target${sep}release${sep}librobot_core.dylib',
+        '$cwd${sep}rust_core${sep}target${sep}debug${sep}librobot_core.dylib',
+        '$cwd${sep}librobot_core.dylib',
+        'librobot_core.dylib',
+      ];
+      for (final p in candidates) {
+        if (File(p).existsSync()) {
+          return DynamicLibrary.open(p);
+        }
+      }
       return DynamicLibrary.open('librobot_core.dylib');
     }
     throw UnsupportedError('Platform desteklenmiyor');
@@ -174,7 +200,7 @@ class RobotCoreBridge {
   void initEngine({
     required String vaultDir,
     String sharedSecret = '',
-    bool requireHmac = false,
+    bool requireHmac = true,
   }) {
     if (_engine != nullptr) {
       _destroy(_engine);

@@ -209,7 +209,6 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
         },
       );
     }
-    final isSim = _connectionService.currentMode == ConnectionMode.mockSimulation;
     return Column(
       children: [
         CameraViewWidget(
@@ -231,40 +230,46 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
           },
         ),
         const SizedBox(height: 6),
-        if (!isSim)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppTheme.accentOrange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.accentOrange.withValues(alpha: 0.6)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Gerçek kamera kapalı. Yukarıdaki görünüm telemetriden türetilmiştir; '
-                  'Ö4.2 için AprilTag (Tag36h11) kamera takibini başlatın.',
-                  style: TextStyle(fontSize: 11, color: AppTheme.accentOrange),
-                ),
-                const SizedBox(height: 6),
-                ElevatedButton.icon(
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: AppTheme.accentOrange.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppTheme.accentOrange.withValues(alpha: 0.6)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Gerçek kamera kapalı. Yukarıdaki görünüm telemetriden türetilmiştir; '
+                'Ö4.2 için AprilTag (Tag36h11) kamera takibini başlatın.',
+                style: TextStyle(fontSize: 11, color: AppTheme.accentOrange),
+              ),
+              const SizedBox(height: 6),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
                   onPressed: _cameraTracker.isStarting ? null : _startCamera,
                   icon: const Icon(Icons.videocam, size: 16),
-                  label: Text(_cameraTracker.isStarting
-                      ? 'Kamera açılıyor…'
-                      : 'GERÇEK KAMERAYI BAŞLAT (AprilTag ID ${AppConstants.arucoMarkerId})'),
-                ),
-                if (_cameraTracker.lastError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(_cameraTracker.lastError!,
-                        style: const TextStyle(fontSize: 11, color: AppTheme.failRed)),
+                  label: Text(
+                    _cameraTracker.isStarting
+                        ? 'Kamera açılıyor…'
+                        : 'GERÇEK KAMERAYI BAŞLAT (AprilTag ID ${AppConstants.arucoMarkerId})',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-              ],
-            ),
+                ),
+              ),
+              if (_cameraTracker.lastError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(_cameraTracker.lastError!,
+                      style: const TextStyle(fontSize: 11, color: AppTheme.failRed)),
+                ),
+            ],
           ),
+        ),
       ],
     );
   }
@@ -423,6 +428,20 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
           style: const TextStyle(fontSize: 15),
         ),
         actions: [
+          IconButton(
+            tooltip: _cameraTracker.isRunning
+                ? 'Kamerayı Kapat'
+                : 'Gerçek Kamerayı Başlat (AprilTag)',
+            icon: Icon(
+              _cameraTracker.isRunning ? Icons.videocam_off : Icons.videocam,
+              color: _cameraTracker.isRunning
+                  ? AppTheme.failRed
+                  : AppTheme.successGreen,
+            ),
+            onPressed: _cameraTracker.isStarting
+                ? null
+                : (_cameraTracker.isRunning ? _cameraTracker.stop : _startCamera),
+          ),
           IconButton(
             tooltip: 'Simülasyon Sayfasını Aç',
             icon: const Icon(Icons.sports_esports, color: AppTheme.primaryTeal),

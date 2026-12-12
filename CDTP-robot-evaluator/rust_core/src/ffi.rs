@@ -188,6 +188,8 @@ impl RobotCoreEngine {
                 "dropped_packets": metrics.dropped_packets,
                 "corrupted_packets": metrics.corrupted_packets,
                 "packet_loss_rate": metrics.packet_loss_rate(),
+                "reconnect_attempts": metrics.reconnect_attempts,
+                "is_circuit_breaker_open": metrics.is_circuit_breaker_open,
                 "sent_commands": metrics.sent_commands,
                 "acked_commands": metrics.acked_commands,
             },
@@ -354,6 +356,7 @@ pub unsafe extern "C" fn robot_core_disconnect(ptr: *mut RobotCoreEngine) -> *mu
         let engine = &mut *ptr;
         engine.transport.disconnect();
         engine.simulation.is_running = false;
+        engine.mode = ConnectionMode::LiveWebSocket;
         engine.connection_status = TelemetryConnectionStatus::Disconnected;
         engine
             .telemetry_state
@@ -407,6 +410,7 @@ pub unsafe extern "C" fn robot_core_sim_control(
         let engine = &mut *ptr;
         match cstr_to_str(action).unwrap_or("input") {
             "reset" => engine.simulation.reset(0.15, 0.0),
+            "reset_at" => engine.simulation.reset(forward, turn),
             "impulse" => engine.simulation.apply_impulse(impulse_deg),
             "fall" => engine.simulation.trigger_fall(),
             "start" => engine.simulation.is_running = true,

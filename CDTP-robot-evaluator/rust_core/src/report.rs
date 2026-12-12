@@ -409,6 +409,20 @@ impl AuditReportVault {
         };
 
         let mut y = 44.0_f32;
+        macro_rules! ensure_space {
+            ($needed:expr) => {
+                if y + ($needed) > a4_h - 40.0 {
+                    surface.finish();
+                    page.finish();
+                    page = doc.start_page_with(
+                        PageSettings::from_wh(a4_w, a4_h)
+                            .ok_or_else(|| "A4 sayfa oluşturulamadı".to_string())?,
+                    );
+                    surface = page.surface();
+                    y = 44.0;
+                }
+            };
+        }
 
         // Kurumsal başlık
         surface.set_fill(Some(Fill {
@@ -467,8 +481,7 @@ impl AuditReportVault {
             ("Oluşturma (UTC)", report.created_at.as_str()),
             ("Modül Sorumlusu", report.module_responsible.as_str()),
         ] {
-            Self::draw_kv(&mut surface, &bold, &regular, dark, margin, y, k, v);
-            y += 14.0;
+            y = Self::draw_kv(&mut surface, &bold, &regular, dark, margin, y, k, v);
         }
 
         // Sonuç kutusu
@@ -518,9 +531,11 @@ impl AuditReportVault {
             ..Default::default()
         }));
         for r in &report.results {
-            if y > a4_h - 140.0 {
-                break;
-            }
+            ensure_space!(24.0);
+            surface.set_fill(Some(Fill {
+                paint: dark.into(),
+                ..Default::default()
+            }));
             let head = format!(
                 "{} • {} • {} (+{} Puan) • {:.1} sn",
                 r.test_id,
@@ -540,9 +555,11 @@ impl AuditReportVault {
             y += 11.0;
 
             for chunk in Self::wrap_text(&r.summary_notes, 92) {
-                if y > a4_h - 130.0 {
-                    break;
-                }
+                ensure_space!(12.0);
+                surface.set_fill(Some(Fill {
+                    paint: dark.into(),
+                    ..Default::default()
+                }));
                 surface.draw_text(
                     Point::from_xy(margin + 8.0, y),
                     regular.clone(),
@@ -558,6 +575,7 @@ impl AuditReportVault {
 
         // Telemetri & Kamera özeti
         y += 8.0;
+        ensure_space!(32.0);
         surface.set_fill(Some(Fill {
             paint: teal.into(),
             ..Default::default()
@@ -574,6 +592,7 @@ impl AuditReportVault {
 
         let t_str = report.telemetry_summary.to_string();
         for chunk in Self::wrap_text(&t_str, 95) {
+            ensure_space!(12.0);
             surface.set_fill(Some(Fill {
                 paint: dark.into(),
                 ..Default::default()
@@ -588,7 +607,8 @@ impl AuditReportVault {
             );
             y += 10.0;
         }
-        Self::draw_kv(
+        ensure_space!(14.0);
+        y = Self::draw_kv(
             &mut surface,
             &bold,
             &regular,
@@ -598,8 +618,9 @@ impl AuditReportVault {
             "Kamera Kare Sayısı",
             &report.vision_frame_count.to_string(),
         );
-        y += 12.0;
-        Self::draw_kv(
+        let cam_hash = report.vision_log_sha256.as_deref().unwrap_or("—");
+        ensure_space!(Self::kv_height(cam_hash));
+        y = Self::draw_kv(
             &mut surface,
             &bold,
             &regular,
@@ -607,11 +628,12 @@ impl AuditReportVault {
             margin,
             y,
             "Kamera Log SHA-256",
-            report.vision_log_sha256.as_deref().unwrap_or("—"),
+            cam_hash,
         );
-        y += 18.0;
+        y += 6.0;
 
         // Kriptografik mühür ve Ed25519 imza
+        ensure_space!(30.0);
         surface.set_fill(Some(Fill {
             paint: teal.into(),
             ..Default::default()
@@ -642,8 +664,19 @@ impl AuditReportVault {
                 report.public_key_fingerprint().as_deref().unwrap_or("—"),
             ),
         ] {
-            Self::draw_kv(&mut surface, &bold, &regular, dark, margin, y, k, v);
-            y += 12.0;
+            ensure_space!(Self::kv_height(v));
+            y = Self::draw_kv(&mut surface, &bold, &regular, dark, margin, y, k, v);
+        }
+
+        // Alt bilgi
+        if y > a4_h - 32.0 {
+            surface.finish();
+            page.finish();
+            page = doc.start_page_with(
+                PageSettings::from_wh(a4_w, a4_h)
+                    .ok_or_else(|| "A4 sayfa oluşturulamadı".to_string())?,
+            );
+            surface = page.surface();
         }
 
         // Alt bilgi
@@ -670,6 +703,22 @@ impl AuditReportVault {
             .map_err(|e| format!("PDF oluşturma hatası: {e:?}"))
     }
 
+    fn wrap_chars(s: &str, max_chars: usize) -> Vec<String> {
+        if s.is_empty() {
+            return vec![String::new()];
+        }
+        let chars: Vec<char> = s.chars().collect();
+        chars
+            .chunks(max_chars.max(1))
+            .map(|c| c.iter().collect())
+            .collect()
+    }
+
+    fn kv_height(v: &str) -> f32 {
+        let lines = Self::wrap_chars(v, 76).len().max(1);
+        (lines as f32) * 10.5 + 3.0
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn draw_kv(
         surface: &mut krilla::surface::Surface,
@@ -680,7 +729,7 @@ impl AuditReportVault {
         y: f32,
         k: &str,
         v: &str,
-    ) {
+    ) -> f32 {
         surface.set_fill(Some(Fill {
             paint: color.into(),
             ..Default::default()
@@ -693,15 +742,20 @@ impl AuditReportVault {
             false,
             TextDirection::Auto,
         );
-        let truncated: String = v.chars().take(84).collect();
-        surface.draw_text(
-            Point::from_xy(x + 115.0, y),
-            regular.clone(),
-            8.0,
-            &truncated,
-            false,
-            TextDirection::Auto,
-        );
+        let chunks = Self::wrap_chars(v, 76);
+        let mut cur_y = y;
+        for chunk in &chunks {
+            surface.draw_text(
+                Point::from_xy(x + 115.0, cur_y),
+                regular.clone(),
+                8.0,
+                chunk,
+                false,
+                TextDirection::Auto,
+            );
+            cur_y += 10.5;
+        }
+        cur_y + 3.0
     }
 
     fn draw_rect(
@@ -729,6 +783,15 @@ impl AuditReportVault {
         let mut lines = Vec::new();
         let mut current = String::new();
         for word in s.split_whitespace() {
+            if word.chars().count() > max_chars {
+                if !current.is_empty() {
+                    lines.push(std::mem::take(&mut current));
+                }
+                for part in Self::wrap_chars(word, max_chars) {
+                    lines.push(part);
+                }
+                continue;
+            }
             if current.chars().count() + word.chars().count() + 1 > max_chars && !current.is_empty()
             {
                 lines.push(current);

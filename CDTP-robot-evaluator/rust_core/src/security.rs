@@ -327,7 +327,7 @@ impl OwaspSecurityGuard {
 
         if enforce_monotonic_sequence {
             if let Some(pkg_id) = map.get("packet_id").and_then(|v| v.as_i64()) {
-                if self.last_incoming_packet_id > 0 && pkg_id <= self.last_incoming_packet_id {
+                if self.last_incoming_packet_id >= 0 && pkg_id <= self.last_incoming_packet_id {
                     return Err(format!(
                         "OWASP Engeli: Eski sıra numaralı paket ({pkg_id} <= {}).",
                         self.last_incoming_packet_id

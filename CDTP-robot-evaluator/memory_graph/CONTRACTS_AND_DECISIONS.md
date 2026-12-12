@@ -29,7 +29,7 @@
 
 | Kayma Alanı | Doküman / Eski Konfigürasyon | Gerçek Çalışan Kod |
 |---|---|---|
-| **Görsel İşaretçi Tipi & ID** | `protocol.json` (L92) ve `config/microservices_config.json` (L59–61) hâlâ `ArUco DICT_4X4_50 ID:42` yazar | `AppConstants.arucoMarkerId = 0`, `constants.rs::APRILTAG_DEFAULT_ID = 0`, `vision.rs` → **`kornia-apriltag` `Tag36H11` ID `0` (`8×8 cm`)** |
+| **Görsel İşaretçi Tipi & ID** | *Çözüldü (2026-12-12)* | `protocol.json` (L92), `config/microservices_config.json` (L59–60), `AppConstants.arucoMarkerId = 0` ve `vision.rs` tümü **`Tag36H11` ID `0` (`8×8 cm`)** ile senkron |
 | **Mikroservis JSON Konfigürasyonu** | `config/microservices_config.json` port, rate limit, TLS pin ve kamera `1280x720` tanımlar | Çalışma zamanında Rust/Dart tarafından **yüklenmiyor** (statik referans belgesi) |
-| **Uygulama Sürüm Etiketi** | `lib/core/app_constants.dart` → `'1.0.0'` | `rust_core/src/constants.rs` → `'2.0.0-rust'` |
+| **Uygulama Sürüm Etiketi** | *Çözüldü (2026-12-12)* | `lib/core/app_constants.dart` ve `rust_core/src/constants.rs` her ikisi de `'2.0.0-rust'` |
 | **Firmware Protokol Uyumu** | `protocol.json` v2.0.0 (`CRC16-Modbus + HMAC-SHA256 + ACK/PONG`) | Açık iş: Gerçek ESP32 firmware ile CRC/HMAC/ACK çerçeve formatı henüz sahada sabitlenmedi |

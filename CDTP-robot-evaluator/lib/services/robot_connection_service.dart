@@ -61,6 +61,8 @@ class RobotConnectionService implements ITelemetryService {
   WifiTransportProtocol _activeProtocol = WifiTransportProtocol.webSocket;
   Timer? _livePollTimer;
   bool _storageReady = false;
+  bool _requireHmac = true;
+  String? _vaultDirPath;
 
   RobotConnectionService._internal() {
     simulationEngine = RobotSimulationEngine(bridge, onSnapshot: _applySnapshot);
@@ -71,12 +73,20 @@ class RobotConnectionService implements ITelemetryService {
     _storageReady = true;
     try {
       final docs = await getApplicationDocumentsDirectory();
-      final dir = '${docs.path}${Platform.pathSeparator}cdtp_grup27_raporlar';
-      bridge.initEngine(vaultDir: dir);
+      _vaultDirPath = '${docs.path}${Platform.pathSeparator}cdtp_grup27_raporlar';
+      bridge.initEngine(vaultDir: _vaultDirPath!, requireHmac: _requireHmac);
     } catch (_) {
       // Test ortamında platform eklentisi yoksa bellek içi kasa aktif kalır.
     }
     await auditReportService.refreshVault();
+  }
+
+  bool get requireHmac => _requireHmac;
+
+  void setRequireHmac(bool value) {
+    if (_requireHmac == value) return;
+    _requireHmac = value;
+    bridge.initEngine(vaultDir: _vaultDirPath ?? '', requireHmac: _requireHmac);
   }
 
   ConnectionMode get currentMode => _currentMode;

@@ -96,7 +96,10 @@ pub struct MissionArbiter {
     g2_command_start_yaw: f64,
     g2_last_seen_telemetry_cmd: Option<String>,
     g2_command_source: String,
-    g2_verified_commands: HashSet<String>, // CMD_FORWARD, CMD_BACKWARD, CMD_LEFT, CMD_RIGHT
+    g2_verified_commands: HashSet<String>, // CMD_FORWARD, CMD_BACKWARD, CMD_LEFT, CMD_RIGHT (+ opsiyonel CMD_STOP)
+    g2_last_motion_start_ms: Option<i64>,
+    g2_prev_vision_moving: bool,
+    g2_prev_telemetry_recv_ms: Option<i64>,
 
     // Görev 3 (Ö3)
     g3_dock_entered_ms: Option<i64>,
@@ -111,6 +114,8 @@ pub struct MissionArbiter {
     g3_redock_within_5s_passed: bool,
     g3_prev_in_dock: Option<bool>,
     g3_prev_charging: bool,
+    g3_started_in_dock_charging: bool,
+    g3_premature_charge_drop_in_dock: bool,
 
     // Görev 4 (Ö5)
     pub g4_current_trial: usize,
@@ -173,6 +178,9 @@ impl MissionArbiter {
             g2_last_seen_telemetry_cmd: None,
             g2_command_source: "-".into(),
             g2_verified_commands: HashSet::new(),
+            g2_last_motion_start_ms: None,
+            g2_prev_vision_moving: false,
+            g2_prev_telemetry_recv_ms: None,
             g3_dock_entered_ms: None,
             g3_charge_on_sec: None,
             g3_charge_on_within_5s_passed: false,
@@ -185,6 +193,8 @@ impl MissionArbiter {
             g3_redock_within_5s_passed: false,
             g3_prev_in_dock: None,
             g3_prev_charging: false,
+            g3_started_in_dock_charging: false,
+            g3_premature_charge_drop_in_dock: false,
             g4_current_trial: 1,
             g4_passed_trials_count: 0,
             g4_trial_results: Vec::new(),
@@ -318,6 +328,9 @@ impl MissionArbiter {
         self.g2_last_seen_telemetry_cmd = None;
         self.g2_command_source = "-".into();
         self.g2_verified_commands.clear();
+        self.g2_last_motion_start_ms = None;
+        self.g2_prev_vision_moving = false;
+        self.g2_prev_telemetry_recv_ms = None;
 
         self.g3_dock_entered_ms = None;
         self.g3_charge_on_sec = None;
@@ -331,6 +344,8 @@ impl MissionArbiter {
         self.g3_redock_within_5s_passed = false;
         self.g3_prev_in_dock = None;
         self.g3_prev_charging = false;
+        self.g3_started_in_dock_charging = false;
+        self.g3_premature_charge_drop_in_dock = false;
 
         if reset_g4
             || (mission == MissionType::IntegratedMission && self.g4_trial_results.len() >= 4)
@@ -601,37 +616,125 @@ impl MissionArbiter {
         }
     }
 
+    fn g2_directional_verified_count(&self) -> usize {
+        ["CMD_FORWARD", "CMD_BACKWARD", "CMD_LEFT", "CMD_RIGHT"]
+            .iter()
+            .filter(|c| self.g2_verified_commands.contains(**c))
+            .count()
+    }
+
     pub fn on_vision_pose(&mut self, pose: &VisionPoseEstimate, received_at_ms: Option<i64>) {
-        if !self.is_evaluating || self.active_mission != Some(MissionType::WearableControl) {
+        if !self.is_evaluating || !pose.is_marker_detected {
             return;
         }
-        let Some(sent_ms) = self.g2_command_sent_ms else {
+        let Some(mission) = self.active_mission else {
             return;
         };
-        if self.g2_command_reaction_sec.is_some() || !pose.is_marker_detected {
-            return;
+        self.measured_distance_meters = pose.displacement_meters;
+        let now_ms = received_at_ms.unwrap_or(pose.timestamp_ms);
+
+        match mission {
+            MissionType::WearableControl => {
+                let moving = pose.motion_class != MotionClassification::StaticBalance
+                    && pose.motion_class != MotionClassification::Lost;
+                if !self.g2_prev_vision_moving && moving {
+                    self.g2_last_motion_start_ms = Some(now_ms);
+                }
+                self.g2_prev_vision_moving = moving;
+
+                let Some(sent_ms) = self.g2_command_sent_ms else {
+                    return;
+                };
+                if self.g2_command_reaction_sec.is_some() {
+                    return;
+                }
+                let reacting = if self.g2_is_stop_command() {
+                    !moving
+                } else {
+                    moving
+                };
+                if !reacting {
+                    return;
+                }
+                let sec = ((now_ms - sent_ms) as f64 / 1000.0).max(0.0);
+                self.g2_command_reaction_sec = Some(sec);
+                self.g2_reaction_under_2s_passed = sec <= COMMAND_RESPONSE_MAX_SECONDS;
+                let cmd = self.g2_pending_command.clone().unwrap_or_default();
+                self.latest_progress = self.build_progress(
+                    "Görev 2: Tepki Ölçüldü (kamera)",
+                    &format!("Komut {cmd}: {sec:.2} sn (<= 2.0 sn)"),
+                    false,
+                    None,
+                );
+            }
+            MissionType::AutoDockingCharge => {
+                let in_dock = pose.in_docking_cone;
+                if self.g3_prev_in_dock.is_none() {
+                    if in_dock && self.g3_prev_charging {
+                        self.g3_started_in_dock_charging = true;
+                        self.g3_prev_in_dock = Some(in_dock);
+                        return;
+                    }
+                    if in_dock && !self.g3_prev_charging && self.g3_dock_entered_ms.is_none() {
+                        self.g3_dock_entered_ms = Some(now_ms);
+                    }
+                    self.g3_prev_in_dock = Some(in_dock);
+                } else if self.g3_started_in_dock_charging {
+                    if !in_dock && !self.g3_prev_charging {
+                        self.g3_started_in_dock_charging = false;
+                    }
+                    self.g3_prev_in_dock = Some(in_dock);
+                    return;
+                } else {
+                    if self.g3_dock_entered_ms.is_none()
+                        && in_dock
+                        && !self.g3_prev_charging
+                        && self.g3_prev_in_dock != Some(true)
+                    {
+                        self.g3_dock_entered_ms = Some(now_ms);
+                    }
+                    if self.g3_charge_on_within_5s_passed
+                        && self.g3_undocked_ms.is_none()
+                        && self.g3_prev_in_dock == Some(true)
+                        && !in_dock
+                        && (self.g3_prev_charging || self.g3_charge_off_ms.is_some())
+                    {
+                        self.g3_undocked_ms = Some(now_ms);
+                    }
+                    if self.g3_charge_off_sec.is_some()
+                        && !self.g3_premature_charge_drop_in_dock
+                        && self.g3_redocked_ms.is_none()
+                        && in_dock
+                        && self.g3_prev_in_dock == Some(false)
+                    {
+                        self.g3_redocked_ms = Some(now_ms);
+                    }
+                    self.g3_prev_in_dock = Some(in_dock);
+                }
+                self.latest_progress = self.build_progress(
+                    "Görev 3: Otomatik Şarj Denetimi (kamera)",
+                    &format!("Konide: {} | Hedef: <= 5 sn yanma", if in_dock { "EVET" } else { "HAYIR" }),
+                    false,
+                    None,
+                );
+            }
+            MissionType::IntegratedMission => {
+                if self.g4_step1_wait_5s {
+                    self.g4_max_displacement =
+                        self.g4_max_displacement.max(pose.displacement_meters);
+                    if (DISTANCE_MIN_METERS..=DISTANCE_MAX_METERS)
+                        .contains(&pose.displacement_meters)
+                    {
+                        self.g4_reached_valid_band = true;
+                    }
+                    if pose.displacement_meters > G4_HARD_OVERFLOW_M {
+                        self.g4_overflowed = true;
+                    }
+                    self.g4_step2_drive_1m = self.g4_reached_valid_band && !self.g4_overflowed;
+                }
+            }
+            MissionType::StaticBalance => {}
         }
-        let moving = pose.motion_class != MotionClassification::StaticBalance
-            && pose.motion_class != MotionClassification::Lost;
-        let reacting = if self.g2_is_stop_command() {
-            !moving
-        } else {
-            moving
-        };
-        if !reacting {
-            return;
-        }
-        let recv = received_at_ms.unwrap_or_else(|| Utc::now().timestamp_millis());
-        let sec = ((recv - sent_ms) as f64 / 1000.0).max(0.0);
-        self.g2_command_reaction_sec = Some(sec);
-        self.g2_reaction_under_2s_passed = sec <= COMMAND_RESPONSE_MAX_SECONDS;
-        let cmd = self.g2_pending_command.clone().unwrap_or_default();
-        self.latest_progress = self.build_progress(
-            "Görev 2: Tepki Ölçüldü (kamera)",
-            &format!("Komut {cmd}: {sec:.2} sn (<= 2.0 sn)"),
-            false,
-            None,
-        );
     }
 
     fn g2_is_stop_command(&self) -> bool {
@@ -651,15 +754,15 @@ impl MissionArbiter {
         pose: Option<&VisionPoseEstimate>,
         recv_ms: i64,
     ) {
+        let mut just_registered_from_telemetry = false;
         if let Some(raw_cmd) = t.last_command.as_deref() {
             let cmd = Self::normalize_g2_command(raw_cmd);
-            let is_change = self.g2_last_seen_telemetry_cmd.is_some()
-                && self.g2_last_seen_telemetry_cmd.as_deref() != Some(cmd.as_str());
-            if self.g2_last_seen_telemetry_cmd.is_none() {
+            let is_change = self.g2_last_seen_telemetry_cmd.as_deref() != Some(cmd.as_str());
+            if is_change {
                 self.g2_last_seen_telemetry_cmd = Some(cmd.clone());
-            } else if is_change {
-                self.g2_last_seen_telemetry_cmd = Some(cmd.clone());
-                if self.g2_command_source != "Uygulama"
+                let same_app_cmd = self.g2_command_source == "Uygulama"
+                    && self.g2_pending_command.as_deref() == Some(cmd.as_str());
+                if !same_app_cmd
                     && !PASSIVE_COMMAND_LABELS.contains(&cmd.as_str())
                     && self.g2_pending_command.as_deref() != Some(cmd.as_str())
                 {
@@ -674,6 +777,7 @@ impl MissionArbiter {
                         cur_yaw,
                         "Telemetri",
                     );
+                    just_registered_from_telemetry = true;
                 }
             }
         }
@@ -692,7 +796,32 @@ impl MissionArbiter {
                             })
                             .unwrap_or(false)
                 };
-                if reacting {
+                if just_registered_from_telemetry {
+                    if let Some(lat_ms) = t.command_latency_ms.filter(|&v| v >= 0) {
+                        let sec = (lat_ms as f64) / 1000.0;
+                        self.g2_command_sent_ms = Some(recv_ms - lat_ms);
+                        self.g2_command_reaction_sec = Some(sec);
+                        self.g2_reaction_under_2s_passed = sec <= COMMAND_RESPONSE_MAX_SECONDS;
+                    } else if reacting {
+                        // Robot aynı 1 Hz telemetri karesinde zaten tepki vermişse yapay 0.00 sn yerine
+                        // kamera hareket başlangıcı veya telemetri örnekleme aralığından kestirim yap
+                        let est_ms = if let Some(m_ms) = self.g2_last_motion_start_ms {
+                            let diff = recv_ms - m_ms;
+                            if (100..=1500).contains(&diff) {
+                                diff
+                            } else {
+                                1000
+                            }
+                        } else if let Some(prev_recv) = self.g2_prev_telemetry_recv_ms {
+                            (recv_ms - prev_recv).clamp(200, 1000)
+                        } else {
+                            1000
+                        };
+                        let sec = (est_ms as f64) / 1000.0;
+                        self.g2_command_reaction_sec = Some(sec);
+                        self.g2_reaction_under_2s_passed = sec <= COMMAND_RESPONSE_MAX_SECONDS;
+                    }
+                } else if reacting {
                     let sec = ((recv_ms - sent_ms) as f64 / 1000.0).max(0.0);
                     self.g2_command_reaction_sec = Some(sec);
                     self.g2_reaction_under_2s_passed = sec <= COMMAND_RESPONSE_MAX_SECONDS;
@@ -782,7 +911,7 @@ impl MissionArbiter {
                 if let Some(ref cmd) = self.g2_pending_command {
                     if matches!(
                         cmd.as_str(),
-                        "CMD_FORWARD" | "CMD_BACKWARD" | "CMD_LEFT" | "CMD_RIGHT"
+                        "CMD_FORWARD" | "CMD_BACKWARD" | "CMD_LEFT" | "CMD_RIGHT" | "CMD_STOP"
                     ) {
                         self.g2_verified_commands.insert(cmd.clone());
                     }
@@ -790,16 +919,24 @@ impl MissionArbiter {
             }
         }
 
+        self.g2_prev_telemetry_recv_ms = Some(recv_ms);
+
+        let dir_count = self.g2_directional_verified_count();
         let rx_str = self
             .g2_command_reaction_sec
             .map(|s| format!("{s:.2}sn"))
             .unwrap_or_else(|| "--".into());
         let detail = format!(
-            "Komut: {} ({}) | Tepki: {} (<=2.0sn) | Doğrulanan: {}/4",
+            "Komut: {} ({}) | Tepki: {} (<=2.0sn) | Doğrulanan: {}/4{}",
             self.g2_pending_command.as_deref().unwrap_or("BEKLENİYOR"),
             self.g2_command_source,
             rx_str,
-            self.g2_verified_commands.len(),
+            dir_count,
+            if self.g2_verified_commands.contains("CMD_STOP") {
+                " (+DUR)"
+            } else {
+                ""
+            },
         );
         self.latest_progress = self.build_progress("Görev 2: Komut Denetimi", &detail, false, None);
     }
@@ -816,6 +953,26 @@ impl MissionArbiter {
             .unwrap_or(t.distance_traveled_m <= 0.30);
         let hw_charging = t.is_charging && t.hardware_chg_pin == 1;
         let prev_in_dock = self.g3_prev_in_dock;
+
+        // Başlangıç kenar durumu: robot teste başlarken zaten dock içinde ve şarjda ise
+        if prev_in_dock.is_none() && in_dock && hw_charging {
+            self.g3_started_in_dock_charging = true;
+        }
+        if self.g3_started_in_dock_charging {
+            if !in_dock && !hw_charging {
+                self.g3_started_in_dock_charging = false;
+            } else {
+                self.g3_prev_in_dock = Some(in_dock);
+                self.g3_prev_charging = hw_charging;
+                self.latest_progress = self.build_progress(
+                    "Görev 3: İstasyondan Çıkış Bekleniyor",
+                    "Başlangıçta dock içinde şarjda — 3.1/3.2 ölçümü için istasyondan çıkarın",
+                    false,
+                    None,
+                );
+                return;
+            }
+        }
 
         // 3.1 / 3.2: Şarjsız dock girişi -> <= 5 sn CHG
         if self.g3_dock_entered_ms.is_none()
@@ -838,29 +995,47 @@ impl MissionArbiter {
             }
         }
 
-        // 3.3: Çekilince <= 2 sn CHG sönmesi (önce CHG=0 veya önce !inDock yarışına dayanıklı)
-        if !hw_charging && self.g3_prev_charging && self.g3_charge_off_ms.is_none() {
-            self.g3_charge_off_ms = Some(now_ms);
-        }
-        if self.g3_undocked_ms.is_none()
-            && prev_in_dock == Some(true)
-            && !in_dock
-            && (self.g3_prev_charging || self.g3_charge_off_ms.is_some())
-        {
-            self.g3_undocked_ms = Some(now_ms);
-        }
-        if let Some(u_ms) = self.g3_undocked_ms {
-            if self.g3_charge_off_sec.is_none() {
-                if !t.is_charging && t.hardware_chg_pin == 0 {
-                    let off_ms = self.g3_charge_off_ms.unwrap_or(now_ms);
-                    let sec = ((off_ms - u_ms).abs() as f64) / 1000.0;
-                    self.g3_charge_off_sec = Some(sec);
-                    self.g3_charge_off_within_2s_passed = sec <= CHARGE_OFF_MAX_SECONDS;
-                } else {
-                    let sec = (now_ms - u_ms) as f64 / 1000.0;
-                    if sec > CHARGE_OFF_MAX_SECONDS {
-                        self.g3_charge_off_sec = Some(sec);
-                        self.g3_charge_off_within_2s_passed = false;
+        // 3.3: 3.2 geçildikten sonra çekilince <= 2 sn CHG sönmesi (dock içinde erken kesilme hatası ayrı işaretlenir)
+        if self.g3_charge_on_within_5s_passed {
+            if !hw_charging && self.g3_prev_charging && self.g3_charge_off_ms.is_none() {
+                self.g3_charge_off_ms = Some(now_ms);
+            }
+            if self.g3_undocked_ms.is_none()
+                && prev_in_dock == Some(true)
+                && !in_dock
+                && (self.g3_prev_charging || self.g3_charge_off_ms.is_some())
+            {
+                self.g3_undocked_ms = Some(now_ms);
+            }
+
+            if in_dock && !hw_charging && !self.g3_premature_charge_drop_in_dock {
+                if let Some(off_ms) = self.g3_charge_off_ms {
+                    if self.g3_undocked_ms.is_none() {
+                        let drop_sec = (now_ms - off_ms) as f64 / 1000.0;
+                        if drop_sec > CHARGE_OFF_MAX_SECONDS {
+                            self.g3_premature_charge_drop_in_dock = true;
+                            self.g3_charge_off_sec = Some(drop_sec);
+                            self.g3_charge_off_within_2s_passed = false;
+                        }
+                    }
+                }
+            }
+
+            if !self.g3_premature_charge_drop_in_dock {
+                if let Some(u_ms) = self.g3_undocked_ms {
+                    if self.g3_charge_off_sec.is_none() {
+                        if !t.is_charging && t.hardware_chg_pin == 0 {
+                            let off_ms = self.g3_charge_off_ms.unwrap_or(now_ms);
+                            let sec = ((off_ms - u_ms).abs() as f64) / 1000.0;
+                            self.g3_charge_off_sec = Some(sec);
+                            self.g3_charge_off_within_2s_passed = sec <= CHARGE_OFF_MAX_SECONDS;
+                        } else {
+                            let sec = (now_ms - u_ms) as f64 / 1000.0;
+                            if sec > CHARGE_OFF_MAX_SECONDS {
+                                self.g3_charge_off_sec = Some(sec);
+                                self.g3_charge_off_within_2s_passed = false;
+                            }
+                        }
                     }
                 }
             }
@@ -868,6 +1043,7 @@ impl MissionArbiter {
 
         // 3.4: Sönme sonrası tekrar dock -> <= 5 sn CHG
         if self.g3_charge_off_sec.is_some()
+            && !self.g3_premature_charge_drop_in_dock
             && self.g3_redocked_ms.is_none()
             && in_dock
             && prev_in_dock == Some(false)
@@ -894,15 +1070,27 @@ impl MissionArbiter {
             v.map(|s| format!("{s:.1}sn"))
                 .unwrap_or_else(|| "--".into())
         };
-        let detail = format!(
-            "CHG Pin: {} | Yanma: {} (<=5) | Sönme: {} (<=2) | Tekrar: {} (<=5)",
-            t.hardware_chg_pin,
-            fmt(self.g3_charge_on_sec),
-            fmt(self.g3_charge_off_sec),
-            fmt(self.g3_redock_on_sec),
+        let detail = if self.g3_premature_charge_drop_in_dock {
+            "HATA: İstasyon içindeyken şarj erken kesildi!".to_string()
+        } else {
+            format!(
+                "CHG Pin: {} | Yanma: {} (<=5) | Sönme: {} (<=2) | Tekrar: {} (<=5)",
+                t.hardware_chg_pin,
+                fmt(self.g3_charge_on_sec),
+                fmt(self.g3_charge_off_sec),
+                fmt(self.g3_redock_on_sec),
+            )
+        };
+        self.latest_progress = self.build_progress(
+            "Görev 3: Otomatik Şarj Denetimi",
+            &detail,
+            self.g3_premature_charge_drop_in_dock,
+            if self.g3_premature_charge_drop_in_dock {
+                Some("İstasyon içindeyken şarj erken kesildi.".into())
+            } else {
+                None
+            },
         );
-        self.latest_progress =
-            self.build_progress("Görev 3: Otomatik Şarj Denetimi", &detail, false, None);
     }
 
     /// Denetim Düzeltmesi (#8):
@@ -1106,12 +1294,14 @@ impl MissionArbiter {
                     )
                 }
                 MissionType::WearableControl => {
+                    let dir_count = self.g2_directional_verified_count();
                     is_passed = self.g2_command_sent_ms.is_some()
                         && self.g2_reaction_under_2s_passed
                         && self.g2_displacement_or_turn_passed
-                        && self.g2_balanced_stop_passed;
+                        && self.g2_balanced_stop_passed
+                        && dir_count == 4;
                     format!(
-                        "{}: Komut {} ({}) • Tepki {} ({}) • Hedef hareket {} • Dengeli duruş {} • Doğrulanan komutlar {}/4",
+                        "{}: Komut {} ({}) • Tepki {} ({}) • Hedef hareket {} • Dengeli duruş {} • Doğrulanan komutlar {}/4{}",
                         if is_passed { "GEÇTİ (5 Puan)" } else { "KALDI (0 Puan)" },
                         self.g2_pending_command.as_deref().unwrap_or("yok"),
                         self.g2_command_source,
@@ -1119,20 +1309,31 @@ impl MissionArbiter {
                         sec(self.g2_command_reaction_sec),
                         ok(self.g2_displacement_or_turn_passed),
                         ok(self.g2_balanced_stop_passed),
-                        self.g2_verified_commands.len(),
+                        dir_count,
+                        if self.g2_verified_commands.contains("CMD_STOP") {
+                            " (+DUR)"
+                        } else {
+                            ""
+                        },
                     )
                 }
                 MissionType::AutoDockingCharge => {
                     is_passed = self.g3_charge_on_within_5s_passed
                         && self.g3_charge_off_within_2s_passed
+                        && !self.g3_premature_charge_drop_in_dock
                         && self.g3_redock_within_5s_passed;
                     format!(
-                        "{}: Yanma {} ({}) • Sönme {} ({}) • Tekrar yanma {} ({})",
+                        "{}: Yanma {} ({}) • Sönme {} ({}){} • Tekrar yanma {} ({})",
                         if is_passed { "GEÇTİ (5 Puan)" } else { "KALDI (0 Puan)" },
                         ok(self.g3_charge_on_within_5s_passed),
                         sec(self.g3_charge_on_sec),
-                        ok(self.g3_charge_off_within_2s_passed),
+                        ok(self.g3_charge_off_within_2s_passed && !self.g3_premature_charge_drop_in_dock),
                         sec(self.g3_charge_off_sec),
+                        if self.g3_premature_charge_drop_in_dock {
+                            " [dock içi erken kesilme]"
+                        } else {
+                            ""
+                        },
                         ok(self.g3_redock_within_5s_passed),
                         sec(self.g3_redock_on_sec),
                     )
@@ -1189,20 +1390,30 @@ impl MissionArbiter {
                     self.g1_pos_recovered && self.g1_neg_recovered,
                 ],
             ),
-            MissionType::WearableControl => (
-                vec![
-                    "2.1: Komut Zaman Damgası Alındı".into(),
-                    "2.2: Ölçülen Tepki Süresi <= 2.0 sn".into(),
-                    "2.3: Hedef Mesafe (~0.5 m) / Dönüş (90°±20°)".into(),
-                    "2.4: Komut Sonrası Dengeli Duruş".into(),
-                ],
-                vec![
-                    self.g2_command_sent_ms.is_some(),
-                    self.g2_reaction_under_2s_passed,
-                    self.g2_displacement_or_turn_passed,
-                    self.g2_balanced_stop_passed,
-                ],
-            ),
+            MissionType::WearableControl => {
+                let dir_count = self.g2_directional_verified_count();
+                (
+                    vec![
+                        "2.1: Komut Zaman Damgası Alındı".into(),
+                        "2.2: Ölçülen Tepki Süresi <= 2.0 sn".into(),
+                        format!(
+                            "2.3: 4 Yön Komutu ({dir_count}/4) — ~0.5 m / 90°±20°{}",
+                            if self.g2_verified_commands.contains("CMD_STOP") {
+                                " • DUR ✓"
+                            } else {
+                                ""
+                            }
+                        ),
+                        "2.4: Komut Sonrası Dengeli Duruş".into(),
+                    ],
+                    vec![
+                        self.g2_command_sent_ms.is_some(),
+                        self.g2_reaction_under_2s_passed,
+                        dir_count == 4,
+                        self.g2_balanced_stop_passed,
+                    ],
+                )
+            }
             MissionType::AutoDockingCharge => (
                 vec![
                     "3.1: Şarjsız Dock Girişi (r <= 30 cm, 90°)".into(),
@@ -1213,7 +1424,7 @@ impl MissionArbiter {
                 vec![
                     self.g3_dock_entered_ms.is_some(),
                     self.g3_charge_on_within_5s_passed,
-                    self.g3_charge_off_within_2s_passed,
+                    self.g3_charge_off_within_2s_passed && !self.g3_premature_charge_drop_in_dock,
                     self.g3_redock_within_5s_passed,
                 ],
             ),

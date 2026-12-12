@@ -255,6 +255,29 @@ class _RobotConnectionDialogState extends State<RobotConnectionDialog> {
               }).toList(),
             ),
 
+            const SizedBox(height: 10),
+            SwitchListTile.adaptive(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              activeThumbColor: AppTheme.primaryTeal,
+              title: const Text(
+                'OWASP HMAC-SHA256 Doğrulama',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'Gelen telemetri ve kontrol çerçevelerinde HMAC imzası zorunlu',
+                style: TextStyle(fontSize: 10, color: AppTheme.textMuted),
+              ),
+              value: _connectionService.requireHmac,
+              onChanged: (_isConnecting || isConnected)
+                  ? null
+                  : (v) {
+                      setState(() {
+                        _connectionService.setRequireHmac(v);
+                      });
+                    },
+            ),
+
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
               Container(

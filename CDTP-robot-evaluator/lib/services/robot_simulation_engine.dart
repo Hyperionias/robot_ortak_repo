@@ -100,7 +100,7 @@ class RobotSimulationEngine {
   }
 
   void reset({double startX = 0.15, double startY = 0.0}) {
-    final sim = _bridge.simControl('reset');
+    final sim = _bridge.simControl('reset_at', forward: startX, turn: startY);
     applySnapshot(sim);
   }
 

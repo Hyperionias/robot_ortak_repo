@@ -12,7 +12,7 @@ class AppConstants {
   static const String moduleResponsible = 'Mert Danacı (22011645)';
   static const String department = 'Bilgisayar Mühendisliği';
   static const String faculty = 'Yıldız Teknik Üniversitesi Elektrik-Elektronik Fakültesi';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '2.0.0-rust';
 
   // --- Task 1.2: Şartname Sınırları & Kural Sabitleri (rules.md) ---
 

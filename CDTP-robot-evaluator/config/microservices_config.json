@@ -56,8 +56,8 @@
       "camera_resolution": "1280x720",
       "min_fps": 15,
       "target_fps": 30,
-      "aruco_dictionary": "DICT_4X4_50",
-      "aruco_marker_id": 42,
+      "aruco_dictionary": "Tag36H11",
+      "aruco_marker_id": 0,
       "aruco_marker_size_cm": 8.0,
       "valid_distance_range_m": [0.8, 1.2]
     },
@@ -105,7 +105,8 @@
   "owasp_security": {
     "tls_version": "TLSv1.3",
     "mtls_required_in_production": true,
-    "pinned_cert_sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "pinned_cert_sha256": null,
+    "pinned_cert_note": "Set to 64-char SHA-256 hex of server DER certificate for production WSS pinning.",
     "token_ttl_seconds": 3600,
     "replay_window_ms": 5000,
     "require_crc16": true,

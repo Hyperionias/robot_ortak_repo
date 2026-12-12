@@ -15,8 +15,10 @@ use robot_core::models::{
 use robot_core::report::AuditReportVault;
 use robot_core::security::OwaspSecurityGuard;
 use robot_core::telemetry::TelemetryStateService;
-use robot_core::transport::{HardwareTransport, TransportEvent};
-use robot_core::vision::{AprilTagVisionTracker, Point2D};
+use robot_core::transport::{
+    build_tls13_client_config, HardwareTransport, ReconnectConfig, TransportEvent, EMPTY_SHA256_HEX,
+};
+use robot_core::vision::{AprilTagVisionTracker, Point2D, VisionPoseEstimate};
 
 fn render_tag36h11_image(
     tag_id: usize,
@@ -497,4 +499,339 @@ fn test_9_sim_real_vault_isolation_and_delete() {
     assert!(sim_dir.exists());
 
     let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_10_g2_requires_all_4_commands() {
+    let mut arbiter = MissionArbiter::new();
+
+    // 1. Tek komut başarılı olsa bile 4 yön doğrulanmadan Görev 2 KALDI olmalı
+    arbiter.start_mission(MissionType::WearableControl, false);
+    arbiter.register_wearable_command("CMD_FORWARD", Some(1000), 0.0, 0.0, 0.0, "Uygulama");
+    arbiter.evaluate_tick(
+        &tel(1800, 1.5, RobotState::MovingForward, 0.55),
+        None,
+        1.0,
+        Some(1800),
+    );
+    arbiter.evaluate_tick(
+        &tel(2800, 0.2, RobotState::Balancing, 0.55),
+        None,
+        1.0,
+        Some(2800),
+    );
+    let r_partial = arbiter.stop_mission();
+    assert!(
+        !r_partial.is_passed,
+        "Sadece 1/4 komut ile Görev 2 geçemez: {}",
+        r_partial.summary_notes
+    );
+
+    // 2. 4 yön komutunun tamamı <= 2.0 sn tepki + doğru yön + dengeli duruş ile GEÇTİ olmalı
+    arbiter.start_mission(MissionType::WearableControl, false);
+
+    // CMD_FORWARD
+    arbiter.register_wearable_command("CMD_FORWARD", Some(1000), 0.0, 0.0, 0.0, "Uygulama");
+    arbiter.evaluate_tick(
+        &tel(1800, 1.5, RobotState::MovingForward, 0.55),
+        None,
+        1.0,
+        Some(1800),
+    );
+    arbiter.evaluate_tick(
+        &tel(2800, 0.2, RobotState::Balancing, 0.55),
+        None,
+        1.0,
+        Some(2800),
+    );
+
+    // CMD_BACKWARD
+    arbiter.register_wearable_command("CMD_BACKWARD", Some(4000), 0.55, 0.0, 0.0, "Uygulama");
+    arbiter.evaluate_tick(
+        &tel(4800, -1.5, RobotState::MovingBackward, 0.05),
+        None,
+        1.0,
+        Some(4800),
+    );
+    arbiter.evaluate_tick(
+        &tel(5800, 0.2, RobotState::Balancing, 0.05),
+        None,
+        1.0,
+        Some(5800),
+    );
+
+    // CMD_LEFT (yaw 0 -> 90)
+    arbiter.register_wearable_command("CMD_LEFT", Some(7000), 0.05, 0.0, 0.0, "Uygulama");
+    let mut left_tel = tel(7800, 0.3, RobotState::TurningLeft, 0.05);
+    left_tel.yaw_deg = 90.0;
+    arbiter.evaluate_tick(&left_tel, None, 1.0, Some(7800));
+    let mut left_stop = tel(8800, 0.2, RobotState::Balancing, 0.05);
+    left_stop.yaw_deg = 90.0;
+    arbiter.evaluate_tick(&left_stop, None, 1.0, Some(8800));
+
+    // CMD_RIGHT (yaw 90 -> 0)
+    arbiter.register_wearable_command("CMD_RIGHT", Some(10000), 0.05, 0.0, 90.0, "Uygulama");
+    let mut right_tel = tel(10800, 0.3, RobotState::TurningRight, 0.05);
+    right_tel.yaw_deg = 0.0;
+    arbiter.evaluate_tick(&right_tel, None, 1.0, Some(10800));
+    let mut right_stop = tel(11800, 0.2, RobotState::Balancing, 0.05);
+    right_stop.yaw_deg = 0.0;
+    arbiter.evaluate_tick(&right_stop, None, 1.0, Some(11800));
+
+    let r_full = arbiter.stop_mission();
+    assert!(
+        r_full.is_passed,
+        "4/4 komut doğrulanınca Görev 2 geçmeli: {}",
+        r_full.summary_notes
+    );
+}
+
+#[test]
+fn test_11_transport_sequence_replay_json_pong_and_reconnect_reset() {
+    let sec = Arc::new(Mutex::new(OwaspSecurityGuard::new(None, false)));
+    let transport = HardwareTransport::new(sec.clone());
+
+    // Boşluklu JSON PONG validate_and_parse_incoming_frame üzerinden geçip Connected üretmeli
+    assert!(transport.process_raw_frame(r#"{"type": "PONG"}"#).is_none());
+    let events = transport.drain_events();
+    assert!(
+        events.iter().any(|e| matches!(e, TransportEvent::Connected)),
+        "Boşluklu JSON PONG bağlantıyı aktif etmeli"
+    );
+
+    // Monotonic packet_id kontrolü: 10 kabul, tekrar 10 veya 9 reddedilir
+    let pkt10 = r#"{"timestamp_ms":1730386800000,"packet_id":10,"pitch_deg":0.5,"battery_pct":80,"battery_voltage_v":12.0,"is_charging":false,"hardware_chg_pin":0,"robot_state":"BALANCING"}"#;
+    let pkt9 = r#"{"timestamp_ms":1730386801000,"packet_id":9,"pitch_deg":0.5,"battery_pct":80,"battery_voltage_v":12.0,"is_charging":false,"hardware_chg_pin":0,"robot_state":"BALANCING"}"#;
+    assert!(transport.process_raw_frame(pkt10).is_some());
+    assert!(transport.process_raw_frame(pkt10).is_none());
+    assert!(transport.process_raw_frame(pkt9).is_none());
+    assert_eq!(transport.metrics().corrupted_packets, 2);
+
+    // Yeniden bağlantıda sıra takibi sıfırlanır (packet_id=1 kabul edilmeli)
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let pkt1 = "{\"timestamp_ms\":1730386802000,\"packet_id\":1,\"pitch_deg\":0.4,\"battery_pct\":80,\"battery_voltage_v\":12.0,\"is_charging\":false,\"hardware_chg_pin\":0,\"robot_state\":\"BALANCING\"}\n";
+        stream.write_all(pkt1.as_bytes()).unwrap();
+        stream.flush().unwrap();
+        thread::sleep(Duration::from_millis(120));
+    });
+    assert!(transport
+        .connect(WifiTransportProtocol::TcpSocket, "127.0.0.1".into(), port)
+        .unwrap());
+    let mut got_pkt1 = false;
+    for _ in 0..20 {
+        for ev in transport.drain_events() {
+            if let TransportEvent::Telemetry(t) = ev {
+                if t.packet_id == 1 {
+                    got_pkt1 = true;
+                }
+            }
+        }
+        if got_pkt1 {
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    assert!(got_pkt1, "Yeniden bağlantı sonrası packet_id=1 kabul edilmeli");
+    transport.disconnect();
+    handle.join().unwrap();
+}
+
+#[test]
+fn test_12_report_multipage_pdf_and_full_ed25519_key() {
+    let mut vault = AuditReportVault::new(None, None).unwrap();
+    let mut results = Vec::new();
+    for i in 1..=10 {
+        results.push(TestResult::new_utc(
+            format!("TEST-{i:03}"),
+            match i % 4 {
+                1 => MissionType::StaticBalance,
+                2 => MissionType::WearableControl,
+                3 => MissionType::AutoDockingCharge,
+                _ => MissionType::IntegratedMission,
+            },
+            true,
+            5,
+            35.0,
+            Some(1.0),
+            Some(4.5),
+            "Çoklu sayfa PDF testi için uzun değerlendirme notu: tüm şartname kriterleri başarıyla sağlandı ve doğrulandı.".repeat(2),
+        ));
+    }
+    let report = vault
+        .generate_report(
+            &results,
+            serde_json::json!({"sample_count": 300, "avg_pitch_deg": 0.42}),
+            Some("a".repeat(64)),
+            1200,
+        )
+        .unwrap();
+    let pdf = AuditReportVault::build_pdf_bytes(&report).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert!(pdf.len() > 3000);
+}
+
+#[test]
+fn test_13_g2_cmd_stop_and_glove_latency_no_fake_zero() {
+    let mut arbiter = MissionArbiter::new();
+    arbiter.start_mission(MissionType::WearableControl, false);
+
+    // 1. İlk telemetride eldiven komutu yok
+    arbiter.evaluate_tick(&tel(1000, 0.2, RobotState::Balancing, 0.0), None, 1.0, Some(1000));
+
+    // 2. Eldiven CMD_FORWARD telemetriyle aynı karede MovingForward ile geliyor (command_latency_ms yok -> yapay 0.00 sn olmamalı)
+    let mut t_glove = tel(2000, 1.5, RobotState::MovingForward, 0.50);
+    t_glove.last_command = Some("CMD_FORWARD".into());
+    arbiter.evaluate_tick(&t_glove, None, 1.0, Some(2000));
+    let rx = arbiter
+        .current_progress()
+        .command_reaction_seconds
+        .expect("Tepki süresi ölçülmeli");
+    assert!(rx > 0.05 && rx <= 2.0, "Yapay 0.00 sn olmamalı: {rx}");
+
+    // Dengeli duruşla CMD_FORWARD doğrulanır (1/4)
+    let mut t_stop_fwd = tel(3000, 0.1, RobotState::Balancing, 0.50);
+    t_stop_fwd.last_command = Some("CMD_FORWARD".into());
+    arbiter.evaluate_tick(&t_stop_fwd, None, 1.0, Some(3000));
+
+    // 3. CMD_STOP doğrulama: g2_verified_commands kümesine eklenebilmeli ve yine 4 yön olmadan geçmemeli
+    let mut t_cmd_stop = tel(4000, 0.1, RobotState::Balancing, 0.50);
+    t_cmd_stop.last_command = Some("CMD_STOP".into());
+    t_cmd_stop.command_latency_ms = Some(120);
+    arbiter.evaluate_tick(&t_cmd_stop, None, 1.0, Some(4000));
+    let prog = arbiter.current_progress();
+    assert!(
+        prog.status_detail.contains("(+DUR)"),
+        "CMD_STOP doğrulandığında DUR bilgisi görünmeli: {}",
+        prog.status_detail
+    );
+    assert!(
+        !arbiter.stop_mission().is_passed,
+        "CMD_STOP dahil olsa bile 4 yön komutu tamamlanmadan Görev 2 geçemez"
+    );
+}
+
+#[test]
+fn test_14_g3_start_already_charging_premature_drop_and_high_fps_vision() {
+    // 1. Başlangıçta dock içinde ve şarjda başlarsa 3.1/3.2 erken tetiklenmez; çıkınca sıfırlanır
+    let mut arbiter = MissionArbiter::new();
+    arbiter.start_mission(MissionType::AutoDockingCharge, false);
+    let mut init_chg = tel(1000, 0.1, RobotState::Charging, 0.05);
+    init_chg.is_charging = true;
+    init_chg.hardware_chg_pin = 1;
+    arbiter.evaluate_tick(&init_chg, None, 1.0, Some(1000));
+    assert!(!arbiter.current_progress().checklist_states[0]);
+
+    // İstasyondan çıkar -> normale döner -> şarjsız dock girişi -> 1.5 sn sonra şarj -> çıkışta sönme -> tekrar dock
+    arbiter.evaluate_tick(&tel(2000, 0.1, RobotState::Balancing, 0.60), None, 1.0, Some(2000));
+    arbiter.evaluate_tick(&tel(3000, 0.1, RobotState::StationDocking, 0.10), None, 1.0, Some(3000));
+    let mut chg_on = tel(4500, 0.1, RobotState::Charging, 0.05);
+    chg_on.is_charging = true;
+    chg_on.hardware_chg_pin = 1;
+    arbiter.evaluate_tick(&chg_on, None, 1.5, Some(4500));
+    assert!(arbiter.current_progress().checklist_states[1]);
+
+    // Dock içindeyken şarj kesilip 2.5 sn dock içinde kalırsa premature drop hatası işaretlenir
+    arbiter.evaluate_tick(&tel(5000, 0.1, RobotState::Balancing, 0.05), None, 0.5, Some(5000));
+    arbiter.evaluate_tick(&tel(7500, 0.1, RobotState::Balancing, 0.05), None, 2.5, Some(7500));
+    let res_drop = arbiter.stop_mission();
+    assert!(!res_drop.is_passed);
+    assert!(
+        res_drop.summary_notes.contains("erken kesilme"),
+        "Dock içi erken şarj kesilmesi raporlanmalı: {}",
+        res_drop.summary_notes
+    );
+
+    // 2. High-FPS on_vision_pose Görev 3 koni giriş/çıkışını 1 Hz telemetri beklemeden yakalar
+    let mut arbiter2 = MissionArbiter::new();
+    arbiter2.start_mission(MissionType::AutoDockingCharge, false);
+    let mut tracker = AprilTagVisionTracker::new();
+    tracker.process_marker_detection(true, 0, marker_corners(100.0, 240.0, 80.0, 0.0), 640.0, 480.0, Some(1000));
+    assert!(tracker.calibrate_dock_at_current_position());
+
+    let p_in = tracker.process_marker_detection(true, 0, marker_corners(120.0, 240.0, 80.0, 0.0), 640.0, 480.0, Some(1050));
+    arbiter2.on_vision_pose(&p_in, Some(1050));
+    // Bir kare daha (prev_in_dock kurulduktan sonra) değil: ilk karede prev_in_dock None -> Some(true),
+    // dışarı çıkıp tekrar girince 33ms hassasiyetle dock girişi işaretlenir
+    let p_out = tracker.process_marker_detection(true, 0, marker_corners(500.0, 240.0, 80.0, 0.0), 640.0, 480.0, Some(1100));
+    arbiter2.on_vision_pose(&p_out, Some(1100));
+    let p_in2 = tracker.process_marker_detection(true, 0, marker_corners(120.0, 240.0, 80.0, 0.0), 640.0, 480.0, Some(1133));
+    arbiter2.on_vision_pose(&p_in2, Some(1133));
+    assert!(
+        arbiter2.current_progress().checklist_states[0],
+        "on_vision_pose 30 FPS ile dock girişini yakalamalı"
+    );
+    let _ = VisionPoseEstimate { ..p_in2 };
+}
+
+#[test]
+fn test_15_transport_auto_reconnect_backoff_circuit_breaker_and_tls13_pinning() {
+    // 1. TLS 1.3 sertifika pinning doğrulama (boş hash reddedilir, geçerli 64 hex kabul edilir)
+    assert!(build_tls13_client_config(Some(EMPTY_SHA256_HEX)).is_err());
+    assert!(build_tls13_client_config(Some("invalid_pin")).is_err());
+    assert!(build_tls13_client_config(Some(&"a".repeat(64))).is_ok());
+    assert!(build_tls13_client_config(None).is_ok());
+
+    // 2. ESP32 canonical float + HMAC formatı require_hmac=true ile doğrulanmalı + düz PONG reddedilmeli
+    let sec_strict = Arc::new(Mutex::new(OwaspSecurityGuard::new(None, true)));
+    let tr_strict = HardwareTransport::new(sec_strict.clone());
+    assert!(tr_strict.process_raw_frame("PONG").is_none());
+    assert!(tr_strict.drain_events().is_empty());
+
+    let mut esp_map = Map::new();
+    esp_map.insert("battery_pct".into(), Value::from(0));
+    esp_map.insert("battery_voltage_v".into(), Value::from(12.0));
+    esp_map.insert("distance_traveled_m".into(), Value::from(0.31));
+    esp_map.insert("hardware_chg_pin".into(), Value::from(0));
+    esp_map.insert("is_charging".into(), Value::from(false));
+    esp_map.insert("packet_id".into(), Value::from(1));
+    esp_map.insert("pitch_deg".into(), Value::from(1.4));
+    esp_map.insert("robot_state".into(), Value::from("BALANCING"));
+    esp_map.insert("roll_deg".into(), Value::from(0.0));
+    esp_map.insert("yaw_deg".into(), Value::from(45.2));
+    let hmac = sec_strict.lock().unwrap().sign_json_map(&esp_map);
+    // ESP32 tarafının üreteceği alfabetik JSON dizesini birebir test et
+    let esp_json = format!(
+        "{{\"battery_pct\":0,\"battery_voltage_v\":12.0,\"distance_traveled_m\":0.31,\"hardware_chg_pin\":0,\"is_charging\":false,\"packet_id\":1,\"pitch_deg\":1.4,\"robot_state\":\"BALANCING\",\"roll_deg\":0.0,\"yaw_deg\":45.2,\"hmac\":\"{hmac}\"}}"
+    );
+    assert!(
+        tr_strict.process_raw_frame(&esp_json).is_some(),
+        "ESP32 canonical JSON + HMAC sıkı modda kabul edilmeli"
+    );
+
+    // 3. Auto-reconnect ve circuit breaker testi (TCP sunucu kapatılınca geri bağlanma dener)
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let handle = thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        drop(stream); // Hemen kopar
+        drop(listener); // Portu kapat -> retry başarısız olunca circuit breaker açılmalı
+    });
+
+    let sec = Arc::new(Mutex::new(OwaspSecurityGuard::new(None, false)));
+    let tr = HardwareTransport::new(sec);
+    tr.set_reconnect_config(ReconnectConfig {
+        initial_delay_ms: 20,
+        max_delay_ms: 40,
+        max_retries: 2,
+    });
+    assert!(tr
+        .connect(WifiTransportProtocol::TcpSocket, "127.0.0.1".into(), port)
+        .unwrap());
+
+    let mut breaker_opened = false;
+    for _ in 0..30 {
+        let m = tr.metrics();
+        if m.is_circuit_breaker_open {
+            breaker_opened = true;
+            assert_eq!(m.reconnect_attempts, 2);
+            break;
+        }
+        thread::sleep(Duration::from_millis(25));
+    }
+    assert!(breaker_opened, "Yeniden bağlanma tükenince circuit breaker açılmalı");
+    tr.disconnect();
+    handle.join().unwrap();
 }

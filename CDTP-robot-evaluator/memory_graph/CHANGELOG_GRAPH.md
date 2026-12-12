@@ -14,6 +14,21 @@
 
 ---
 
+## [2026-12-12] Kamera Başlat Butonu ve AppBar Hızlı Kamera Anahtarı Her Modda Görünür Yapıldı
+- **Değişen Düğümler:** `dart:view/test_monitor_screen`
+- **Özet:** `TestMonitorScreen._buildVisionSection()` içindeki `if (!isSim)` gizleme koşulu kaldırıldı ve AppBar'a hızlı kamera aç/kapat ikonu eklendi; böylece simülasyon modu dahil her durumda gerçek kamera başlatılabilir.
+- **Doğrulama:** `python3 memory_graph/graph_tool.py --verify` (PASS).
+
+## [2026-12-12] Simülasyon Çıkışı Sonrası Kamera Başlat Butonu Düzeltmesi
+- **Değişen Düğümler:** `rust:ffi`, `dart:view/test_monitor_screen`
+- **Özet:** `robot_core_disconnect` modunu `LiveWebSocket`e sıfırladı ve `TestMonitorScreen._buildVisionSection()` içinde `isSim` kontrolü `_isConnected` ile sınırlandı; böylece simülasyondan çıkınca `GERÇEK KAMERAYI BAŞLAT` butonu her zaman görünür.
+- **Doğrulama:** `python3 memory_graph/graph_tool.py --verify` (PASS), `cargo test` (12/12 PASS).
+
+## [2026-12-12] Hakem G2 4-Komut Zorunluluğu, Transport Güvenlik Sertleştirmesi, Çok Sayfalı PDF & Yol/Sürüm Uyumu
+- **Değişen Düğümler:** `rust:arbiter`, `rust:transport`, `rust:report`, `rust:ffi`, `dart:svc/simulation_engine`, `dart:rust/robot_core_bridge`, `dart:core/app_constants`, `cfg:protocol`, `cfg:microservices_config`
+- **Özet:** Görev 2 başarısı için `g2_verified_commands.len() == 4` zorunlu kılındı; `transport.rs` gelen çerçevelerde rate-limit/monotonic `packet_id` ve reconnect sıfırlamasını etkinleştirdi; `report.rs` çok sayfalı A4 PDF ve tam Base64 Ed25519 sarma eklendi; `reset_at` simülasyon koordinatları iletildi; Linux/macOS FFI aday yolları ve `Tag36H11 ID:0` / `'2.0.0-rust'` doküman senkronu sağlandı.
+- **Doğrulama:** `python3 memory_graph/graph_tool.py --verify` (PASS), `cargo test` (12/12 PASS).
+
 ## [2026-11-27] Kalıcı APK Derleyici (`build_and_install.ps1` / `telefona_kur.bat`) & Telefona Kurulum
 - **Değişen Düğümler:** `ops:build_and_install`, `ops:telefona_kur`, `cfg:gradle_properties`, `android:manifest`
 - **Özet:** `build_and_install.ps1` ve `telefona_kur.bat` oluşturuldu (`subst P:` + `FLUTTER_WINDOWS=false` + `udstmp`), `android/gradle.properties` içine `kotlin.incremental=false` eklendi; `AndroidManifest.xml` `camera.autofocus` kaydı işlendi; Release APK (27.02 MB) `rwizkbh64d9t9hkn` cihazına kuruldu.
