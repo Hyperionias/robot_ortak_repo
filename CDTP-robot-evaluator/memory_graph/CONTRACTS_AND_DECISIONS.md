@@ -33,7 +33,7 @@
 | **Mikroservis JSON Konfigürasyonu** | `config/microservices_config.json` port, rate limit, TLS pin ve kamera `1280x720` tanımlar | Çalışma zamanında Rust/Dart tarafından **yüklenmiyor** (statik referans belgesi) |
 | **Uygulama Sürüm Etiketi** | *Çözüldü (2026-12-12)* | `lib/core/app_constants.dart` ve `rust_core/src/constants.rs` her ikisi de `'2.0.0-rust'` |
 | **Firmware Protokol Uyumu** | Depodaki `twip_firmware` için *kodda çözüldü (2026-12-12)*; `protocol.json` ayrıca `crc` ve `timestamp_ms` gösterir | Depo sürümü HMAC-SHA256 imzalı telemetri, `ACK`/`NACK`, `PONG` yollar; `crc` ve `timestamp_ms` yollamaz. Kanonik metin: `hmac` hariç alfabetik `anahtar=değer\|` |
-| **Robot Ekibinin Yeni Firmware'i (2026-12-23)** | Depoda değil; `wifi_link` modülü yok | SoftAP `TWIP-Robot`, `192.168.4.255:4210` UDP yayını, imzasız `{mode,move,x,th,psi,chg,glove}`; komut almaz. **Uygulama bu sürüme bağlanamaz** |
+| **Firmware Sürümleri (2026-12-23)** | Robot ekibinin ayrı kopyası `TWIP-Robot` / UDP 4210 kullanır, uygulama ona bağlanamaz | Birleşik sürüm `robot_ortak_repo` `feature/firmware-birlestirme` dalında: ekibin motor/enkoder/denge kodu + `wifi_link`. ESP32 derlemesi ve gerçek robot **denenmedi** |
 | **Taşıma Seçenekleri** | `protocol.json` WSS/UDP/REST, uygulama UDP ve WSS de sunar | Firmware yalnız 8080 WS + ham TCP dinler, tek istemci; REST hiçbir tarafta yok |
 | **Hız Sınırı** | `protocol.json` ve `microservices_config.json`: 10 komut/s, 5 telemetri/s | `security.rs`: komut 15/s (kova 20), telemetri 10/s (kova 15) |
 | **Komut İmzası** | `protocol.json` komutlarda JWT + HMAC ister | Uygulama imzalar, firmware gelen komutun imzasını **denetlemez** |
@@ -44,10 +44,10 @@
 
 | # | İş | Neden / Kaynak |
 |---|---|---|
-| 1 | **Robot ekibinin yeni firmware'ini depo sürümünün `wifi_link` modülüyle birleştirmek** | Yeni sürümde ölçülmüş motor/enkoder/pin değerleri, depoda uygulamanın konuştuğu protokol var; ikisi tek başına yetmez |
+| 1 | **Birleşik firmware'i ESP32'ye derleyip tezgâhta denemek** | Yalnız PC'de sahte donanımla çalıştırıldı; adımlar: `twip_firmware/YAPILACAKLAR.txt` |
 | 2 | Gerçek robot + telefon + AprilTag saha testi (Faz 6) | Kayıtlı testlerin tümü birim testi veya simülatör; 1. maddeye bağlı |
-| 3 | Batarya yüzdesini gerçek ölçüme bağlamak | Depo sürümü `ENABLE_VBAT_ADC 0` ile hep `%0` / `12.0 V` yollar; yeni sürüm batarya alanı hiç yollamaz (Ö4.1 şarj bilgisi) |
-| 4 | Görev 1'de ~1 m sürüşün nasıl verileceği | Eldiven ve uygulama komutu `0.5 m` sürer; `1.0 m` yalnız USB seri ile (depo: `1`/`2`, yeni sürüm: `g`/`h`) |
-| 5 | Eldivende boş el için `YOK` göndermek | Depodaki eldiven boş elde `DUR` yollar, jest bırakılınca hareket yarıda kesilir. Yeni firmware boş elde `YOK` bekler |
+| 3 | Batarya yüzdesini gerçek ölçüme bağlamak | `ENABLE_VBAT_ADC 0` ile hep `%0` / `12.0 V` gider; GPIO 34'e 4:1 gerilim bölücü gerekir (Ö4.1) |
+| 4 | Görev 1'de ~1 m sürüşün nasıl verileceği | Eldiven ve uygulama komutu `0.5 m` sürer; `1.0 m` yalnız USB seri ile (`g`/`h` veya `1`/`2`) |
+| 5 | Eldivende boş el için `YOK` göndermek (karar gerekli) | Eldiven boş elde `DUR` yollar, hareket yarıda kesilir. Birleşik firmware `YOK` paketini anlar; o durumda `DUR` ayrı jest olmalıdır |
 | 6 | Kutu düşmesinin gözle teyidi | Görev 4 kutuyu `pitch`/`roll` ile kestirir; firmware `roll_deg` hep `0.0` yollar |
-| 7 | B14 tezgâh kalibrasyonu | Yeni sürümde `V_COMP = 1.7` tezgâhta, sol enkoder yönü robotta doğrulanmadı |
+| 7 | B14 tezgâh kalibrasyonu | `V_COMP = 1.7` benzetimden geldi; sol enkoder yönü robotta doğrulanmadı |

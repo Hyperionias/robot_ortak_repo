@@ -1,0 +1,138 @@
+TWIP ROBOT YAZILIMI - BIRLESIK SURUM VE YAPILACAKLAR
+Tarih: 23 Aralik 2026        Teslim: 25 Aralik 2026
+
+BU DOSYAYI OKUYAN YAPAY ZEKAYA
+Bu dosya, ESP32 (esp32dev, PlatformIO, Arduino) ile calisan iki tekerlekli
+denge robotunun yazilimi icindir. Kullanici robotun yazilimini yazan kisidir.
+Birlikte verilen "twip_firmware" klasorunu temel al. Kullanicinin elindeki
+eski kopyayi temel ALMA: onda telefon uygulamasi baglantisi yoktur.
+Asagidaki isleri sirayla yaptir. Robotta denenmemis bir seye "dogrulandi" deme.
+
+
+1. NE OLDU?
+-----------
+Iki ayri surum vardi:
+  - Robot ekibinin 23 Aralik surumu: motor/enkoder/denge degerleri guncel, ama
+    telefon uygulamasi baglanamiyor (UDP yayini, imzasiz, farkli alan adlari).
+  - GitHub'daki surum: uygulamayla konusuyor, ama motor/enkoder degerleri eski.
+Ikisi tek kodda birlestirildi. Bundan sonra yalniz bu birlesik surum kullanilmali.
+
+Robot ekibinin surumunden ALINANLAR:
+  - Sag motor LPWM pini 32, enkoder 4200 darbe/tur, sag enkoder ters cevirme yok
+  - Motor modeli: 13.3 ohm, Ke=Kt=0.0036, reduktor 150, verim 0.287
+  - V_COMP 1.7 / V_COMP_SLOPE 0.6
+  - Anti-windup, referansi dondurarak durma (stopMove), yakala komutu (12 derece)
+  - Otomatik yanasma: hareketsiz + 2 s oturmus + herhangi bir IR 100 ms
+  - Yanasma adimlari 0.0006 m ve 0.0030 rad, CHG icin 50 ms filtre
+  - Eldivende YOK / SOLA / SAGA destegi, istege bagli eldiven MAC filtresi
+GitHub surumunden KALANLAR:
+  - src/wifi_link.cpp: uygulama baglantisi, HMAC imza, ACK/NACK, eldiven alicisi
+  - Olay telemetrisi, komut gecikmesi, RECOVERING bilgisi
+  - platformio.ini: espressif32@6.9.0 (surum sabit)
+
+Eski UDP yayini ve "TWIP-Robot" agi KALDIRILDI. Yeni ag adi: Robot_Grup27.
+
+
+2. NE TEST EDILDI, NE EDILMEDI?
+-------------------------------
+PC'de, sahte donanimla derlenip telefon uygulamasinin gercek cekirdegine
+baglandi. Gecenler: imzali telemetri, eldivenin 4 yon komutu, YOK ve DUR davranisi,
+eldiven kopunca durma, 1 m komutu, yakala, otomatik yanasma, sarj acilip kapanmasi,
+hata durumu, uygulama komutunun onayi, Gorev 2 hakemi (4/4).
+
+TEST EDILMEDI:
+  - ESP32 icin gercek derleme (PlatformIO bu bilgisayarda yok)
+  - Gercek robotta denge, motor yonu, enkoder yonu, IR ve sarj
+  - Sahte donanim robotun fizigini taklit etmez; dengede durdugunu KANITLAMAZ.
+
+
+3. YAPILACAKLAR (SIRAYLA)
+-------------------------
+[ ] 3.1 Derle
+    twip_firmware klasorunde:  pio run
+    Hata cikarsa cikti metnini yapay zekaya ver. Kodda Arduino-ESP32 2.x ve 3.x
+    icin ayri dallar var; once platformio.ini'deki surumu degistirmeden dene.
+
+[ ] 3.2 Tezgah testi (TEKERLER HAVADA)
+    include/config.h icinde BENCH_TEST_B14 degerini 1 yap ve yukle.
+    Seri menu: 2 = sol motor +3 V, 3 = sag motor +3 V, 1 = donme voltaji taramasi,
+    R = sayaclari sifirla, 0 = DURDUR.
+    - Ileri voltajda iki teker de ileri donmeli.
+    - Ileri donuste iki enkoderin sayaci da ARTMALI.
+      Sag teker duzeltilmisti; SOL ENKODER YONU HIC DOGRULANMADI.
+      Sol ters sayarsa src/encoder_odom.cpp icinde yalniz sol isaret degisir.
+    - Bir teker tam 1 tur donunce sayac yaklasik 4200 degismeli.
+    - Tekerin donmeye basladigi en dusuk voltaji not et. V_COMP=1.7 benzetimden
+      geldi. Olculen deger farkliysa config.h'ta duzelt.
+    Bitince BENCH_TEST_B14 tekrar 0 OLMALI.
+
+[ ] 3.3 Ilk denge denemesi (robotu elle koru)
+    Dik tut; 0.5 s sonra dengeye gecer. Motoru hemen kesmek icin seri portta: e
+    Ters yone kaciyorsa hemen kes ve 3.2'ye don.
+
+[ ] 3.4 Hareket mesafelerini metreyle olc
+    f / b    : 0.5 m ileri / geri (kabul: 0.4 - 0.7 m)
+    g / h    : 1 m ileri / geri   (kabul: 0.8 - 1.2 m)
+    l / k    : 90 derece sol / sag (kabul: 70 - 110)
+    Sapma varsa WHEEL_RADIUS (0.040), TRACK_WIDTH (0.220) ve 4200 kontrol edilir.
+    LQR kazanclari degistirilmeden once bu olculer dogru olmali.
+
+[ ] 3.5 Uygulamayla baglanti
+    Telefonu Robot_Grup27 agina bagla. Uygulamada adres 192.168.4.1, port 8080,
+    protokol WebSocket. Ag sifresi config.h icindedir. Uygulamadaki imza anahtari
+    ile config.h'taki HMAC anahtari ayni olmali; ikisini de DEGISTIRME.
+
+[ ] 3.6 Batarya yuzdesi (KARAR GEREKLI)
+    Su an ENABLE_VBAT_ADC 0; uygulama hep %0 ve 12.0 V gorur. Sartname sarj
+    bilgisini puanliyor. Cozum:
+    - Bataryadan GPIO 34'e gerilim bolucu, oran 4:1 (ornek 30k ust + 10k alt).
+      GPIO 34'e 3.3 V'tan fazlasi GELMEMELI. Baglamadan once multimetreyle olc.
+    - Sonra ENABLE_VBAT_ADC 1. Sinirlar 9.6 V = %0, 12.6 V = %100 (3S Li-ion);
+      batarya farkliysa VBAT_MIN_V / VBAT_MAX_V degisir.
+
+[ ] 3.7 Eldivende bos el (KARAR GEREKLI; dosya: cdtp_eldiven/eldiven_3imu)
+    Eldiven bos elde "DUR" yolluyor. Jest erken birakilirsa hareket yarida kalir.
+    Robot artik "YOK" paketini anliyor: YOK gelince suren hareket kesilmez.
+    Secenek A: Kodu degistirme. Jesti hareket bitene kadar tut
+               (0.5 m icin yaklasik 2.5 s, donus icin 1.5 s).
+    Secenek B: Eldiven bos elde "YOK" yollasin, "DUR" ayri bir jest olsun.
+               B secilirse acik el robotu artik DURDURMAZ; DUR jesti sart.
+    Teslime cok az kaldigi icin once A denenmeli.
+
+[ ] 3.8 Gorev 1'de 1 m surus (KARAR GEREKLI)
+    Eldiven 0.5 m surer, Gorev 1 yaklasik 1 m ister. 1 m komutu simdilik yalniz
+    USB seri portta (g / h). Sinavda nasil verilecegi ekipce kararlastirilmali.
+
+[ ] 3.9 Sarj istasyonu
+    - Robotu 30 cm uzaga koy; 2 s sonra kendisi yanasmali.
+    - Temastan sonra en gec 5 s icinde CHG LED'i yanmali.
+    - Cekince 2 s icinde sonmeli, geri koyunca 5 s icinde yanmali.
+    - Sarjda motorlar kapalidir; istasyon robotu FIZIKSEL olarak dik tutmali.
+    - Yanasma sirasinda DUR gelirse iptal olur. IR 1 s kaybolmadan yeniden baslamaz.
+
+
+4. SERI PORT KOMUTLARI (115200)
+-------------------------------
+  f / b  0.5 m ileri / geri        g / h  1 m ileri / geri (1 / 2 de olur)
+  l / k  90 derece sol / sag       d      yanas
+  x      dur, denge surer (s de)   e      MOTORU KES
+  r      hatayi sifirla            c      yakala (elde tutarken, 12 dereceden az)
+  DIKKAT: GitHub'daki eski surumde x motoru kesiyordu. Artik motoru e keser.
+
+
+5. DOKUNMA
+----------
+  - src/wifi_link.cpp icindeki alan adlari, port, imza ve paket yapisi:
+    telefon uygulamasi birebir bunlari bekler.
+  - Eldiven paketi: komut[8], aci[3], aktif, sayac; ESP-NOW kanal 1.
+  - CHG gostergesini yazilimla yakma; sartname donanim istiyor.
+  - Final basladiktan sonra kod ve parametre degistirilemez.
+
+
+6. BITINCE GERI BILDIR
+----------------------
+  - pio run sonucu
+  - Sol enkoder yonu dogru mu, olculen en dusuk donme voltaji kac
+  - Robot kac saniye dengede kaldi; f, g, l komutlarinda olculen mesafe ve aci
+  - config.h'ta degistirilen her deger (eski -> yeni)
+  - 3.6, 3.7 ve 3.8 icin verilen kararlar

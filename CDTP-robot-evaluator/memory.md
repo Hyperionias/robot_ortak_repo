@@ -57,6 +57,7 @@
   * [x] Kamera yönü, dock kalibrasyonu, yaw işareti, yatay telefon ve Görev 2/3 yanlış KALDI düzeltmeleri.
 * [ ] **Açık İşler** — tam liste: `memory_graph/CONTRACTS_AND_DECISIONS.md` §4
   * [x] Depodaki firmware ile HMAC, ACK/NACK ve PONG çerçeveleri kodda eşlendi (12 Aralık 2026; CRC kullanılmıyor).
-  * [ ] Robot ekibinin 23 Aralık firmware sürümü `wifi_link` modülüyle birleştirilmeli; şu hâliyle uygulama bağlanamaz.
+  * [x] Robot ekibinin 23 Aralık firmware sürümü `wifi_link` ile birleştirildi (`feature/firmware-birlestirme`; PC'de sınandı).
+  * [ ] Birleşik firmware ESP32'ye derlenip tezgâhta ve gerçek robotta denenmeli.
   * [ ] Gerçek cihazda AprilTag (Tag36H11, ID 0, 8×8 cm) saha testi (ışık, mesafe, tripod açısı).
 * [ ] **FAZ 6: Final Jüri Saha Demosu (Sıradaki Aşama)**

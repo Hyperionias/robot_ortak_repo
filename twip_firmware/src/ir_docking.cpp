@@ -11,11 +11,7 @@ bool IrDocking::isHardwareCharging() const {
     return digitalRead(Pins::CHG_STAT) == LOW;
 }
 
-bool IrDocking::isBeaconDetected() const {
-    return (digitalRead(Pins::IR_DOCK_L) == LOW) && (digitalRead(Pins::IR_DOCK_R) == LOW);
-}
-
-bool IrDocking::isAnyBeaconDetected() const {
+bool IrDocking::irVisible() const {
     return (digitalRead(Pins::IR_DOCK_L) == LOW) || (digitalRead(Pins::IR_DOCK_R) == LOW);
 }
 
@@ -31,16 +27,16 @@ void IrDocking::update(float& outStepX, float& outStepPsi, bool& outDocked) {
     }
 
     if (_irLeft && _irRight) {
-        outStepX   = 0.0004f;
+        outStepX   = RobotParams::DOCK_STEP_X_BOTH;
         outStepPsi = 0.0f;
     } else if (_irLeft && !_irRight) {
-        outStepX   = 0.0001f;
-        outStepPsi = 0.0015f;
+        outStepX   = RobotParams::DOCK_STEP_X_ONE;
+        outStepPsi = RobotParams::DOCK_STEP_PSI_ONE;
     } else if (!_irLeft && _irRight) {
-        outStepX   = 0.0001f;
-        outStepPsi = -0.0015f;
+        outStepX   = RobotParams::DOCK_STEP_X_ONE;
+        outStepPsi = -RobotParams::DOCK_STEP_PSI_ONE;
     } else {
         outStepX   = 0.0f;
-        outStepPsi = 0.0020f;
+        outStepPsi = RobotParams::DOCK_STEP_PSI_SCAN;
     }
 }

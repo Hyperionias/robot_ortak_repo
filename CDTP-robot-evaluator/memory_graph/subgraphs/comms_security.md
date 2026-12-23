@@ -37,5 +37,5 @@ flowchart LR
 - **Heartbeat & Yeniden Bağlanma:** 500 ms `PING`/`PONG` RTT ölçümü, üstel geri çekilme (Exponential Backoff + Jitter) ve `packet_id` kayıp/bozuk paket sayacı.
 - **2 Saniye Kuralı:** `poll_tick()` her 250 ms'de bir `telemetry_state.check_watchdog(None)` kontrolü yapar; kopma `> 2000 ms` olursa bağlantı `TimeoutAlert` olur ve aktif görev derhal başarısız sayılır.
 - **Yeniden Bağlanma:** WS/WSS/TCP'de 500 ms → 8000 ms, ±%20 jitter, en çok 10 deneme (`ReconnectConfig`).
-- **Firmware Sözleşmesi (depo sürümü, `twip_firmware/src/wifi_link.cpp`):** SoftAP `Robot_Grup27`, `192.168.4.1:8080`, tek istemci (yeni gelen eskisini düşürür). Telemetri 1 Hz + durum değişince en sık 250 ms. `packet_id` her bağlantıda 1'den başlar. Robot ekibinin yeni sürümü bu sözleşmeye uymaz (`CONTRACTS_AND_DECISIONS.md` §3).
+- **Firmware Sözleşmesi (depo sürümü, `twip_firmware/src/wifi_link.cpp`):** SoftAP `Robot_Grup27`, `192.168.4.1:8080`, tek istemci (yeni gelen eskisini düşürür). Telemetri 1 Hz + durum değişince en sık 250 ms. `packet_id` her bağlantıda 1'den başlar. Birleşik sürüm bu sözleşmeyi korur; robot ekibinin ayrı kopyası uymaz (`CONTRACTS_AND_DECISIONS.md` §3).
 - **İmza:** `require_hmac` varsayılan açık (bağlantı penceresinden kapatılabilir). Firmware gelen komutun imzasını denetlemez. Kalan saha işleri: `CONTRACTS_AND_DECISIONS.md` §4.

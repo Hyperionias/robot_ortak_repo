@@ -10,8 +10,8 @@
 ## 1. Anlık Proje Durumu
 - **Tamamlanan:** Faz 1–5, 1 Kasım denetimi, **27 Kasım %100 Saf Rust çekirdek geçişi** ve `AUDIT_REPORT.md` içindeki 11 kritik denetim maddesi (`rust_core/src/*`). 12 Aralık güvenlik/yeniden bağlanma sertleştirmesi ve 23 Aralık yön, dock, Görev 2/3 düzeltmeleri.
 - **Kamera:** 720p (`ResolutionPreset.high`), sürekli `FocusMode.auto`, dokunarak odaklama (`focusAt`), odak kilidi (`toggleFocusLock`).
-- **Firmware uyumu:** Depodaki `twip_firmware` (`robot_ortak_repo`) 8080 WS + ham TCP ve imzalı çerçeve konuşur; simülatörle doğrulandı. **Robot ekibinin 23 Aralık sürümünde bu modül yok, uygulama ona bağlanamaz**; iki sürüm birleştirilmeli.
-- **Açık İşler:** öncelik sırasıyla [CONTRACTS_AND_DECISIONS.md §4](./CONTRACTS_AND_DECISIONS.md) içindedir. İlk ikisi: firmware birleştirme, sonra gerçek robot + AprilTag saha testi (Faz 6).
+- **Firmware uyumu:** Robot ekibinin motor/denge kodu ile `wifi_link` `feature/firmware-birlestirme` dalında (`robot_ortak_repo`) birleştirildi; PC'de sahte donanım + gerçek Rust çekirdeğiyle sınandı. **ESP32 derlemesi ve gerçek robot denenmedi.** Ekibin ayrı kopyasına uygulama bağlanamaz.
+- **Açık İşler:** öncelik sırasıyla [CONTRACTS_AND_DECISIONS.md §4](./CONTRACTS_AND_DECISIONS.md) içindedir. İlk ikisi: birleşik firmware tezgâh testi, sonra gerçek robot + AprilTag saha testi (Faz 6).
 
 ---
 

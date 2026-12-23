@@ -83,14 +83,19 @@ void MotorDriver::applyTorque(float T_sum, float T_diff, const StateVector& st, 
     float V_L_raw = (R_MOT / KT_EFF) * T_L_cmd + KE_MOT * GEAR_RATIO * w_rel_L;
     float V_R_raw = (R_MOT / KT_EFF) * T_R_cmd + KE_MOT * GEAR_RATIO * w_rel_R;
 
-    float V_L = V_L_raw + V_COMP * tanhf(V_L_raw / V_COMP_SLOPE);
-    float V_R = V_R_raw + V_COMP * tanhf(V_R_raw / V_COMP_SLOPE);
+    float compL = V_COMP * tanhf(V_L_raw / V_COMP_SLOPE);
+    float compR = V_COMP * tanhf(V_R_raw / V_COMP_SLOPE);
+    float V_L = V_L_raw + compL;
+    float V_R = V_R_raw + compR;
 
     V_L = constrain(V_L, -V_BAT, V_BAT);
     V_R = constrain(V_R, -V_BAT, V_BAT);
 
-    outCmd.T_sum  = T_sum;
-    outCmd.T_diff = T_diff;
+    // Anti-windup: gercekte uygulanan (12 V ile sinirlanmis) torku geri hesapla
+    float T_L_eff = ((V_L - compL) - KE_MOT * GEAR_RATIO * w_rel_L) * (KT_EFF / R_MOT);
+    float T_R_eff = ((V_R - compR) - KE_MOT * GEAR_RATIO * w_rel_R) * (KT_EFF / R_MOT);
+    outCmd.T_sum  = T_L_eff + T_R_eff;
+    outCmd.T_diff = T_R_eff - T_L_eff;
     outCmd.V_L    = V_L;
     outCmd.V_R    = V_R;
 

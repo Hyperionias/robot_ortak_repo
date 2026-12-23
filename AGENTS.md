@@ -15,5 +15,5 @@ Bu depo üç yazılım içerir. Önce [README.md](./README.md) dosyasını, sonr
    - Uygulama ↔ robot: `twip_firmware/src/wifi_link.cpp` ↔ `CDTP-robot-evaluator/rust_core/src/{transport,security,models}.rs`
    - Eldiven ↔ robot: paket yapısı `komut[8], aci[3], aktif, sayac` ve ESP-NOW kanalı `1`
 4. **Sözleşme, pin, sabit veya açık iş değişince** `README.md` güncellenir; uygulama klasöründe ayrıca `memory_graph/` güncellenir ve `py memory_graph/graph_tool.py --verify` `0` döner.
-5. **Robot ekibinden gelen `twip_firmware` kopyasını doğrudan üzerine yazma.** 23 Aralık sürümünde `wifi_link` yoktur; üzerine yazmak uygulama bağlantısını siler.
+5. **Robot ekibinden gelen `twip_firmware` kopyasını doğrudan üzerine yazma.** Ayrı kopyada `wifi_link` yoktur; üzerine yazmak uygulama bağlantısını siler. Buradaki birleşik sürüm temel alınır.
 6. Denenmemiş kontrol değerini "doğrulandı" diye yazma; ölçümün kaynağını belirt.

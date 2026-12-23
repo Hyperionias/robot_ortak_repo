@@ -116,8 +116,16 @@ uint32_t    lastUrgentTelemMs  = 0;
 uint16_t    uprightHoldCounter = 0;
 
 bool        isRecovering       = false;
-uint32_t    beaconHoldStartMs  = 0;
-uint32_t    lastUndockMs       = 0;
+
+// Otomatik docking durumu
+uint16_t    balanceTicks       = 0;
+uint16_t    irSeenTicks        = 0;
+uint16_t    irLostTicks        = 0;
+bool        autoDockArmed      = true;
+
+// CHG sinyali (yazilim yalniz okur; 50 ms kararlilik ister)
+bool        chgStable          = false;
+uint8_t     chgDiffTicks       = 0;
 
 char        lastCmdLabel[24]   = "";
 uint32_t    cmdIssuedMs        = 0;
@@ -158,6 +166,23 @@ static void readBattery(float& outVbat, int& outPct) {
 #endif
 }
 
+static void resetAutoDockCounters() {
+    balanceTicks = 0;
+    irSeenTicks  = 0;
+    irLostTicks  = 0;
+}
+
+static void enterBalance() {
+    odom.reset();
+    lqr.reset();
+    state.x   = RobotParams::WHEEL_RADIUS * state.theta;   // sifirlanan odometriyle ayni an
+    state.psi = 0.0f;
+    uprightHoldCounter = 0;
+    isRecovering = false;
+    resetAutoDockCounters();
+    robotMode = RobotMode::BALANCE;
+}
+
 static bool executeCommand(const RobotCommand& cmd) {
     bool accepted = false;
     switch (cmd.type) {
@@ -170,7 +195,7 @@ static bool executeCommand(const RobotCommand& cmd) {
             float signedDist = (cmd.type == CmdType::FORWARD) ? dist : -dist;
             float speed = (cmd.speedLimitMps > 0.05f)
                               ? constrain(cmd.speedLimitMps, 0.10f, 0.80f)
-                              : 0.25f;
+                              : 0.20f;   // 0.5 m -> 2.5 s
             float dur = (cmd.durationSec > 0.20f)
                             ? cmd.durationSec
                             : max(1.0f, dist / speed);
@@ -193,16 +218,22 @@ static bool executeCommand(const RobotCommand& cmd) {
             break;
         }
         case CmdType::STOP: {
+            // Eldiven baglantisinin kopmasi otonom yanasmayi iptal etmez (sartname 4.3)
+            if (robotMode == RobotMode::DOCKING && cmd.isFailsafe) break;
             if (robotMode == RobotMode::BALANCE || robotMode == RobotMode::DOCKING) {
+                // Yanasma sirasindaki DUR bir iptaldir: IR kaybolana kadar yeniden baslamaz.
+                // BALANCE'taki DUR yalniz 2 s oturma suresini bastan baslatir.
+                if (robotMode == RobotMode::DOCKING) autoDockArmed = false;
+                resetAutoDockCounters();
+                lqr.stopMove();
                 robotMode = RobotMode::BALANCE;
-                lqr.holdPosition(state.x, state.psi);
                 accepted = true;
             }
             break;
         }
         case CmdType::START_AUTODOCK: {
             if (robotMode == RobotMode::BALANCE) {
-                lqr.holdPosition(state.x, state.psi);
+                lqr.stopMove();
                 robotMode = RobotMode::DOCKING;
                 accepted = true;
             }
@@ -225,6 +256,18 @@ static bool executeCommand(const RobotCommand& cmd) {
                     robotMode = RobotMode::IDLE;
                     accepted = true;
                 }
+                lastLoopUs = micros();   // IMU kalibrasyonu donguyu bekletir; MAX_DT hatasi uretmesin
+            }
+            break;
+        }
+        case CmdType::CATCH: {
+            if (robotMode == RobotMode::IDLE && imu.isHealthy() &&
+                fabsf(state.theta) < RobotParams::CATCH_TILT_RAD) {
+                enterBalance();
+                accepted = true;
+                Serial.println(F("YAKALA -> BALANCE AKTIF!"));
+            } else {
+                Serial.println(F("UYARI: YAKALA reddedildi (mod, egim siniri veya IMU)."));
             }
             break;
         }
@@ -241,7 +284,7 @@ static bool executeCommand(const RobotCommand& cmd) {
             break;
     }
 
-    if (accepted) {
+    if (accepted && cmd.type != CmdType::CATCH) {
         const char* lbl = cmdTypeLabel(cmd.type);
         strncpy(lastCmdLabel, lbl, sizeof(lastCmdLabel) - 1);
         lastCmdLabel[sizeof(lastCmdLabel) - 1] = '\0';
@@ -319,7 +362,15 @@ void loop() {
         executeCommand(cmd);
     }
 
-    bool isChg = docking.isHardwareCharging();
+    if (docking.isHardwareCharging() != chgStable) {
+        if (++chgDiffTicks >= Timing::CHG_DEBOUNCE_TICKS) {
+            chgStable = !chgStable;
+            chgDiffTicks = 0;
+        }
+    } else {
+        chgDiffTicks = 0;
+    }
+    const bool isChg = chgStable;
 
     if (!imu.isHealthy() && robotMode != RobotMode::EMERGENCY_STOP) {
         motors.stopAll();
@@ -330,13 +381,15 @@ void loop() {
         case RobotMode::IDLE:
             motors.stopAll();
             isRecovering = false;
+            if (isChg) {   // istasyona elle geri konan robot dengeye gecmeden sarjda kalir
+                uprightHoldCounter = 0;
+                robotMode = RobotMode::CHARGING;
+                break;
+            }
             if (imu.isHealthy() && fabsf(state.theta) < RobotParams::UPRIGHT_OK_RAD) {
                 uprightHoldCounter++;
                 if (uprightHoldCounter >= 100) {
-                    odom.reset();
-                    lqr.reset();
-                    uprightHoldCounter = 0;
-                    robotMode = RobotMode::BALANCE;
+                    enterBalance();
                     Serial.println(F("BALANCE AKTIF!"));
                 }
             } else {
@@ -366,21 +419,24 @@ void loop() {
             }
 
 #if ENABLE_AUTO_IR_DOCK
-            if (!lqr.isTrajectoryActive() && (nowMs - lastUndockMs) > Timing::UNDOCK_COOLDOWN_MS) {
-                if (docking.isBeaconDetected()) {
-                    if (beaconHoldStartMs == 0) {
-                        beaconHoldStartMs = nowMs;
-                    } else if ((nowMs - beaconHoldStartMs) >= Timing::AUTO_DOCK_DEBOUNCE_MS) {
-                        lqr.holdPosition(state.x, state.psi);
-                        robotMode = RobotMode::DOCKING;
-                        beaconHoldStartMs = 0;
-                        break;
-                    }
-                } else {
-                    beaconHoldStartMs = 0;
-                }
+            // Hareketsiz + 2 s oturmus + IR 100 ms gorunuyor -> DOCKING
+            if (balanceTicks < 65535) balanceTicks++;
+            if (docking.irVisible()) {
+                if (irSeenTicks < 65535) irSeenTicks++;
+                irLostTicks = 0;
             } else {
-                beaconHoldStartMs = 0;
+                irSeenTicks = 0;
+                if (irLostTicks < 65535) irLostTicks++;
+                if (irLostTicks >= RobotParams::AUTO_DOCK_REARM_TICKS) autoDockArmed = true;
+            }
+            if (autoDockArmed && !lqr.isTrajectoryActive() &&
+                balanceTicks >= RobotParams::AUTO_DOCK_SETTLE_TICKS &&
+                irSeenTicks >= RobotParams::AUTO_DOCK_IR_TICKS &&
+                fabsf(state.theta) < RobotParams::AUTO_DOCK_MAX_TILT_RAD) {
+                lqr.stopMove();
+                robotMode = RobotMode::DOCKING;
+                Serial.println(F("AUTO: IR goruldu -> DOCKING"));
+                break;
             }
 #endif
 
@@ -389,6 +445,7 @@ void loop() {
                 float T_sum = 0.0f, T_diff = 0.0f;
                 lqr.computeControl(state, T_sum, T_diff);
                 motors.applyTorque(T_sum, T_diff, state, lastCmd);
+                lqr.setLastApplied(lastCmd.T_sum, lastCmd.T_diff);   // anti-windup
             }
             break;
 
@@ -402,7 +459,8 @@ void loop() {
                 float stepX = 0.0f, stepPsi = 0.0f;
                 bool  docked = false;
                 docking.update(stepX, stepPsi, docked);
-                if (docked) {
+                (void)docked;
+                if (isChg) {   // kararli CHG; ham sinyalde update() zaten adim atmaz
                     motors.stopAll();
                     lqr.reset();
                     robotMode = RobotMode::CHARGING;
@@ -412,6 +470,7 @@ void loop() {
                 float T_sum = 0.0f, T_diff = 0.0f;
                 lqr.computeControl(state, T_sum, T_diff);
                 motors.applyTorque(T_sum, T_diff, state, lastCmd);
+                lqr.setLastApplied(lastCmd.T_sum, lastCmd.T_diff);   // anti-windup
             }
             break;
 
@@ -419,7 +478,7 @@ void loop() {
             motors.stopAll();
             isRecovering = false;
             if (!isChg) {
-                lastUndockMs = nowMs;
+                autoDockArmed = false;   // cekilince hemen yanasma; IR 1 s kaybolunca etkinlesir
                 uprightHoldCounter = 0;
                 robotMode = RobotMode::IDLE;
             }
@@ -468,6 +527,7 @@ void loop() {
         snap.hardwareChgPin   = isChg ? 1 : 0;
         strncpy(snap.lastCommand, lastCmdLabel, sizeof(snap.lastCommand) - 1);
         snap.commandLatencyMs = cmdLatencyMs;
+        snap.gloveConnected   = wifi.isGloveConnected();
         snap.urgent           = urgentDue && !periodicDue;
 
         wifi.publishTelemetry(snap);

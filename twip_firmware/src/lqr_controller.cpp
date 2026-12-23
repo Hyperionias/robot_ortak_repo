@@ -32,17 +32,16 @@ void LqrController::startMove(float deltaX, float deltaPsi, float durationSec) {
     }
 }
 
-void LqrController::holdPosition(float currentX, float currentPsi) {
-    _xStart       = currentX;
-    _xGoal        = currentX;
-    _xRefCurr     = currentX;
-    _psiStart     = currentPsi;
-    _psiGoal      = currentPsi;
-    _psiRefCurr   = currentPsi;
-    _trajElapsed  = 0.0f;
-    _trajDuration = 0.0f;
-    _trajActive   = false;
-    _activeDir    = MotionDir::NONE;
+void LqrController::stopMove() {
+    _trajActive = false;
+    _activeDir  = MotionDir::NONE;
+    _xStart     = _xGoal   = _xRefCurr;
+    _psiStart   = _psiGoal = _psiRefCurr;
+}
+
+void LqrController::setLastApplied(float T_sum, float T_diff) {
+    _uHistD[0] = T_sum;
+    _uHistY[0] = T_diff;
 }
 
 void LqrController::nudgeRef(float stepX, float stepPsi) {

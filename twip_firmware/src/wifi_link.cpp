@@ -60,8 +60,14 @@ int64_t       s_packetCounter = 0;
 char          s_prevGloveCmd[8] = "DUR";
 bool          s_gloveFailsafeSent = true;
 
-void onEspNowData(const uint8_t* data, int len) {
-    if (!data || len != (int)sizeof(GlovePacket)) return;
+bool gloveMacAllowed(const uint8_t* mac) {
+    static const uint8_t kAny[6] = {0, 0, 0, 0, 0, 0};
+    if (memcmp(GloveConfig::MAC, kAny, 6) == 0) return true;
+    return mac && memcmp(mac, GloveConfig::MAC, 6) == 0;
+}
+
+void onEspNowData(const uint8_t* mac, const uint8_t* data, int len) {
+    if (!data || len != (int)sizeof(GlovePacket) || !gloveMacAllowed(mac)) return;
     portENTER_CRITICAL_ISR(&s_gloveMux);
     memcpy(&s_gloveLatest, data, sizeof(GlovePacket));
     s_gloveLatest.komut[sizeof(s_gloveLatest.komut) - 1] = '\0';
@@ -71,12 +77,12 @@ void onEspNowData(const uint8_t* data, int len) {
 }
 
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
-void espNowRecvCb(const esp_now_recv_info_t* /*info*/, const uint8_t* data, int len) {
-    onEspNowData(data, len);
+void espNowRecvCb(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
+    onEspNowData(info ? info->src_addr : nullptr, data, len);
 }
 #else
-void espNowRecvCb(const uint8_t* /*mac*/, const uint8_t* data, int len) {
-    onEspNowData(data, len);
+void espNowRecvCb(const uint8_t* mac, const uint8_t* data, int len) {
+    onEspNowData(mac, data, len);
 }
 #endif
 
@@ -138,8 +144,8 @@ CmdType mapGloveKeyword(const char* k) {
     if (!k || !k[0]) return CmdType::NONE;
     if (strcmp(k, "ILERI") == 0) return CmdType::FORWARD;
     if (strcmp(k, "GERI") == 0)  return CmdType::BACKWARD;
-    if (strcmp(k, "SOL") == 0)   return CmdType::LEFT;
-    if (strcmp(k, "SAG") == 0)   return CmdType::RIGHT;
+    if (strcmp(k, "SOL") == 0 || strcmp(k, "SOLA") == 0) return CmdType::LEFT;
+    if (strcmp(k, "SAG") == 0 || strcmp(k, "SAGA") == 0) return CmdType::RIGHT;
     if (strcmp(k, "DUR") == 0)   return CmdType::STOP;
     return CmdType::NONE;
 }
@@ -280,7 +286,9 @@ void WifiLink::pollGloveMailbox() {
         s_gloveActiveFlag = (pkt.aktif != 0);
         s_gloveFailsafeSent = false;
 
-        const char* effectiveCmd = (pkt.aktif != 0) ? pkt.komut : "DUR";
+        // "YOK" = bos el: yalniz baglanti canli sayilir, suren hareket kesilmez.
+        const bool idleHand = strcmp(pkt.komut, "YOK") == 0;
+        const char* effectiveCmd = (pkt.aktif != 0 || idleHand) ? pkt.komut : "DUR";
         if (strcmp(effectiveCmd, s_prevGloveCmd) != 0) {
             strncpy(s_prevGloveCmd, effectiveCmd, sizeof(s_prevGloveCmd) - 1);
             s_prevGloveCmd[sizeof(s_prevGloveCmd) - 1] = '\0';
@@ -303,6 +311,7 @@ void WifiLink::pollGloveMailbox() {
                 if (s_cmdQueue) {
                     RobotCommand cmd = {};
                     cmd.type = CmdType::STOP;
+                    cmd.isFailsafe = true;
                     cmd.source = CmdSource::GLOVE_ESPNOW;
                     cmd.receivedMs = now;
                     xQueueSend(s_cmdQueue, &cmd, 0);

@@ -20,7 +20,7 @@ namespace Pins {
     constexpr uint8_t MOT_L_RPWM = 25;
     constexpr uint8_t MOT_L_LPWM = 26;
     constexpr uint8_t MOT_R_RPWM = 27;
-    constexpr uint8_t MOT_R_LPWM = 14;
+    constexpr uint8_t MOT_R_LPWM = 32;
 
     // Enkoderler - 1320 PPR Quadrature (Dahili pull-up destekli)
     constexpr uint8_t ENC_L_A = 18;
@@ -43,15 +43,14 @@ namespace Timing {
     constexpr uint32_t TELEMETRY_MS       = TELEM_MS; // Uyumlu takma ad
     constexpr uint32_t TELEM_EVENT_MIN_MS = 250;      // Olay tabanli hizli telemetri alt siniri
     constexpr uint32_t GLOVE_TIMEOUT_MS   = 300;      // Eldiven ESP-NOW failsafe suresi
-    constexpr uint32_t AUTO_DOCK_DEBOUNCE_MS = 300;   // Otomatik IR dock tetikleme suresi
-    constexpr uint32_t UNDOCK_COOLDOWN_MS = 5000;     // Sarjdan cikis sonrasi otomatik dock bekleme
+    constexpr uint8_t  CHG_DEBOUNCE_TICKS = 10;       // CHG 50 ms ayni kalmadan durum degismez (motor PWM gurultusu)
 }
 
 namespace RobotParams {
     constexpr float WHEEL_RADIUS    = 0.040f;   // m
     constexpr float TRACK_WIDTH     = 0.220f;   // m
-    constexpr float ENCODER_PPR     = 1320.0f;  // 4x quadrature
-    constexpr float TICKS_PER_REV   = 1320.0f;
+    constexpr float ENCODER_PPR     = 4200.0f;  // 4x quadrature
+    constexpr float TICKS_PER_REV   = 4200.0f;
     constexpr float DIST_PER_TICK   = (2.0f * PI * WHEEL_RADIUS) / ENCODER_PPR;
 
     constexpr float V_BAT           = 12.0f;    // V
@@ -60,24 +59,37 @@ namespace RobotParams {
     constexpr float VBAT_MIN_V      = 9.6f;     // %0 batarya esigi
     constexpr float VBAT_MAX_V      = 12.6f;    // %100 batarya esigi
 
-    // Not: esp32dev donanim parametreleri (eski ESP32-C3 code_zip degerlerinden farklidir);
-    // nihai fiziksel degerler BENCH_TEST_B14 = 1 tezgah kalibrasyonu ile dogrulanmalidir.
-    constexpr float R_MOT           = 2.2f;     // Ohm
-    constexpr float KE_MOT          = 0.010f;   // V/(rad/s)
-    constexpr float KT_MOT          = 0.010f;   // Nm/A
-    constexpr float GEAR_RATIO      = 30.0f;
-    constexpr float GEAR_EFF        = 0.85f;
+    // Motor modeli: robot ekibinin 23.12.2026 surumunden
+    constexpr float R_MOT           = 13.3f;    // Ohm
+    constexpr float KE_MOT          = 0.0036f;  // V/(rad/s)
+    constexpr float KT_MOT          = 0.0036f;  // Nm/A
+    constexpr float GEAR_RATIO      = 150.0f;
+    constexpr float GEAR_EFF        = 0.287f;
     constexpr float KT_EFF          = KT_MOT * GEAR_RATIO * GEAR_EFF;
 
     // Olu bolge telafisi (V_COMP / V_COMP_SLOPE <= 2 kurali)
-    constexpr float V_COMP          = 0.65f;    // V (B14 testinde kalibre edilecek)
-    constexpr float V_COMP_SLOPE    = 0.35f;    // V
+    // NOT: 1.7 / 0.6 SIL modelinden (olculen V_dead ~1.7 V) alindi, tezgahta dogrulanmadi (B14).
+    constexpr float V_COMP          = 1.7f;     // V
+    constexpr float V_COMP_SLOPE    = 0.6f;     // V
 
     // Guvenlik ve durum limitleri
     constexpr float MAX_TILT_RAD      = 14.0f * DEG_TO_RAD;
     constexpr float UPRIGHT_OK_RAD    = 2.5f  * DEG_TO_RAD;
     constexpr float START_TILT_RAD    = UPRIGHT_OK_RAD; // Uyumlu takma ad
     constexpr float RECOVERING_TILT_RAD = 6.0f * DEG_TO_RAD;
+    constexpr float CATCH_TILT_RAD    = 12.0f * DEG_TO_RAD; // 'c' (yakala) icin azami baslangic egimi
+
+    // Otomatik docking: BALANCE'ta hareketsiz + IR gorunce DOCKING
+    constexpr uint16_t AUTO_DOCK_SETTLE_TICKS = 400;   // BALANCE'a giristen / DUR'dan sonra en az 2 s
+    constexpr uint16_t AUTO_DOCK_IR_TICKS     = 20;    // IR 100 ms kesintisiz gorunmeli
+    constexpr uint16_t AUTO_DOCK_REARM_TICKS  = 200;   // IR 1 s kaybolunca yeniden etkinlesir
+    constexpr float    AUTO_DOCK_MAX_TILT_RAD = 3.0f * DEG_TO_RAD;
+
+    // Docking adimlari (tick basina, 200 Hz)
+    constexpr float DOCK_STEP_X_BOTH   = 0.0006f;   // m   (~12 cm/s)
+    constexpr float DOCK_STEP_X_ONE    = 0.0001f;   // m
+    constexpr float DOCK_STEP_PSI_ONE  = 0.0015f;   // rad (~17 deg/s)
+    constexpr float DOCK_STEP_PSI_SCAN = 0.0030f;   // rad (~34 deg/s)
 }
 
 namespace LQRGains {
@@ -88,6 +100,11 @@ namespace LQRGains {
     // Yaw Kanali
     constexpr float KX_Y[2] = {  0.7206f,  0.2320f };
     constexpr float KU_Y[2] = {  0.4724f,  0.4745f };
+}
+
+namespace GloveConfig {
+    // Yalniz bu MAC'ten gelen eldiven paketi kabul edilir. Tum baytlar 0 = filtre kapali.
+    constexpr uint8_t MAC[6] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
 }
 
 namespace WifiConfig {

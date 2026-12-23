@@ -27,7 +27,7 @@ void IRAM_ATTR EncoderOdom::isrRight() {
     uint8_t curr = ((uint8_t)gpio_get_level((gpio_num_t)Pins::ENC_R_A) << 1) |
                     (uint8_t)gpio_get_level((gpio_num_t)Pins::ENC_R_B);
     uint8_t idx  = (_prevR << 2) | curr;
-    _ticksR -= QEM[idx]; // Sag motor ters montaj hizalamasi
+    _ticksR += QEM[idx]; // B14: +3 V ileri komutta TickR negatifti -> ters cevirme kaldirildi
     _prevR   = curr;
 }
 

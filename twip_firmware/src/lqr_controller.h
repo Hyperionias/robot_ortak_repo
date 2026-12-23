@@ -6,9 +6,10 @@ class LqrController {
 public:
     void reset();
     void startMove(float deltaX, float deltaPsi, float durationSec);
-    void holdPosition(float currentX, float currentPsi);
+    void stopMove();   // yorungeyi iptal et, referansi o anki degerinde dondur
     void nudgeRef(float stepX, float stepPsi);
     void updateTrajectory(float dt);
+    void setLastApplied(float T_sum, float T_diff);   // anti-windup: uygulanan (doymus) tork
     void computeControl(const StateVector& st, float& outTSum, float& outTDiff);
 
     CommandTarget getCurrentRef() const { return { _xRefCurr, _psiRefCurr }; }

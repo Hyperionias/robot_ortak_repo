@@ -27,7 +27,8 @@ enum class CmdType : uint8_t {
     STOP = 5,
     START_AUTODOCK = 6,
     RESET = 7,
-    EMERGENCY_STOP = 8
+    EMERGENCY_STOP = 8,
+    CATCH = 9   // Yalniz USB seri: IDLE'da egik tutulan robotu yakala
 };
 
 enum class CmdSource : uint8_t {
@@ -67,6 +68,7 @@ struct RobotCommand {
     float     durationSec;
     float     speedLimitMps;
     uint32_t  receivedMs;
+    bool      isFailsafe;   // Eldiven baglantisi koptugu icin uretilen DUR
 };
 
 struct TelemetrySnapshot {
@@ -83,5 +85,6 @@ struct TelemetrySnapshot {
     int       hardwareChgPin;
     char      lastCommand[24];
     int32_t   commandLatencyMs;
+    bool      gloveConnected;   // Yalniz USB seri satirinda
     bool      urgent;
 };

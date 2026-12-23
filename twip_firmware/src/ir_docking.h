@@ -6,8 +6,7 @@ public:
     void begin();
     void update(float& outStepX, float& outStepPsi, bool& outDocked);
     bool isHardwareCharging() const;
-    bool isBeaconDetected() const;
-    bool isAnyBeaconDetected() const;
+    bool irVisible() const;   // IR_L veya IR_R LOW (istasyon gorunuyor)
 
 private:
     bool _irLeft  = false;
