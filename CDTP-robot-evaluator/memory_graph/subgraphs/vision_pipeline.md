@@ -33,6 +33,9 @@ flowchart LR
 
 ## Teknik Sözleşme & Matematik
 1. **Düzlemsel Homografi (Denetim #1):** Sabit tripod açısındaki perspektif bozulmasını gidermek için başlangıç anında `H_origin_inv` kaydedilir; sonraki karelerde piksel merkezi zemin metre düzlemine `(world_x, world_y)` projekte edilir.
-2. **Dock Koni Kontrolü (Denetim #7):** `calibrate_dock_at_current_position()` konumla birlikte robotun yaklaşma yönü vektörünü kaydeder. `in_docking_cone = (r <= 0.30 m) && (|açı| <= 45°)` (toplam `90°` koni).
+2. **Dock Koni Kontrolü (Denetim #7):** `calibrate_dock_at_current_position()` etiketin köşelerini piksel olarak kaydeder; orijin sıfırlanınca dock yeni düzlemde yeniden hesaplanır. Koni robotun boylamasına ekseninde aranır. `in_docking_cone = (r <= 0.30 m) && (|açı| <= 45°)` (toplam `90°` koni).
 3. **Oturum Kare Logları (Denetim #10):** `arbiterStart` `start_recording(..., clear_previous = false)` çağırır; görevler arasında kayıtlar korunur, yalnız `clear_logs` veya oturum temizleme ile silinir.
-4. **Doküman Kayması:** `protocol.json` ve `microservices_config.json` içindeki `ArUco DICT_4X4_50 ID:42` ifadeleri eskidir; aktif kod `AprilTag Tag36H11 ID:0` kullanır.
+4. **Etiket Yönü:** `kornia` `quad.corners` dönüş bilgisini taşımaz; köşeler `homography_project(±1, ±1)` ile alınır. Etiketin robota montaj açısı (90° katı) düz sürüşte `learn_mount_offset` ile öğrenilir.
+5. **Telefon Tutuşu:** Hesaplar etikete göredir; yatay, ters yatay ve dikey tutuşta aynıdır. Kalibrasyondan sonra telefon oynatılmamalıdır. Çerçeve çizimi `previewRotation` kullanır.
+6. **Yaw İşareti:** Telemetride pozitif = SOL (firmware), görüntü ekseninde pozitif = SAĞ; dönüşüm `sync_with_telemetry` içindedir.
+7. **Doküman Kayması:** `protocol.json` ve `microservices_config.json` içindeki `ArUco DICT_4X4_50 ID:42` ifadeleri eskidir; aktif kod `AprilTag Tag36H11 ID:0` kullanır.

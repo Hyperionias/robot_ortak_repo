@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import '../microservices/vision_tracking_service/vision_tracking_microservice.dart';
 import '../rust/robot_core_bridge.dart';
 
@@ -33,6 +33,23 @@ class ArucoCameraTracker extends ChangeNotifier {
   bool get isFocusLocked => _focusLocked;
   String? get lastError => _lastError;
   int get sensorOrientation => _controller?.description.sensorOrientation ?? 0;
+
+  /// Sensör görüntüsünü ekrana dik getiren saat yönü açı (telefon yatayken de doğru).
+  int get previewRotationDegrees => previewRotation(
+        sensorOrientation,
+        _controller?.value.deviceOrientation ?? DeviceOrientation.portraitUp,
+      );
+
+  static int previewRotation(int sensorOrientation, DeviceOrientation device) {
+    final deviceDegrees = switch (device) {
+      DeviceOrientation.portraitUp => 0,
+      DeviceOrientation.landscapeLeft => 90,
+      DeviceOrientation.portraitDown => 180,
+      DeviceOrientation.landscapeRight => 270,
+    };
+    return (sensorOrientation - deviceDegrees + 360) % 360;
+  }
+
   double get detectionRate => _detectionRate;
 
   static bool get isSupportedPlatform =>

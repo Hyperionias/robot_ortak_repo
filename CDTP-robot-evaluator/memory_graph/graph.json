@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "last_updated": "2026-12-12",
+  "last_updated": "2026-12-23",
   "project": {
     "name": "robot_evaluator",
     "module": "Modül D - Mobil Değerlendirme & Hakem Uygulaması",
@@ -221,7 +221,7 @@
       "path": "lib/services/aruco_camera_tracker.dart",
       "summary": "Flutter camera akışını (720p, YUV420/BGRA8888, AF/dokunarak odak/odak kilidi) Rust FFI'a taşır",
       "symbols": ["ArucoCameraTracker"],
-      "invariants": ["Sadece Android/iOS platformlarında çalışır", "Tek kare aynı anda işlenir (_processing kilidi)", "Çalışma ağacında FocusMode.auto + focusAt + triggerAutoFocus + toggleFocusLock günceldir"],
+      "invariants": ["Sadece Android/iOS platformlarında çalışır", "Tek kare aynı anda işlenir (_processing kilidi)", "Çalışma ağacında FocusMode.auto + focusAt + triggerAutoFocus + toggleFocusLock günceldir", "previewRotation sensör ve cihaz yönünü birlikte kullanır (yatay tutuş)"],
       "status": "active"
     },
     {
@@ -518,7 +518,7 @@
       "path": "rust_core/src/vision.rs",
       "summary": "kornia-apriltag Tag36H11 tespiti, 4 köşe 3x3 düzlemsel homografi, 90° dock konisi ve hareket sınıflandırması",
       "symbols": ["Point2D", "VisionPoseEstimate", "VisionFrameLogEntry", "AprilTagVisionTracker"],
-      "invariants": ["3x3 düzlemsel homografi H_origin_inv ile eğik tripod perspektif hatasını düzeltir", "Dock konisi: r <= 0.30 m VE |açı| <= 45°", "Oturum kare logları görevler arasında korunur (clear_previous=false)"],
+      "invariants": ["3x3 düzlemsel homografi H_origin_inv ile eğik tripod perspektif hatasını düzeltir", "Dock konisi: r <= 0.30 m VE robotun boylamasına ekseniyle |açı| <= 45°", "Etiket köşeleri quad.corners yerine homography_project ile alınır (90° belirsizlik yok)", "Dock piksel olarak saklanır; reset_origin sonrası yeniden hesaplanır", "Telemetri yaw pozitif = SOL; görüntü ekseninde pozitif = SAĞ", "Oturum kare logları görevler arasında korunur (clear_previous=false)"],
       "status": "active"
     },
     {

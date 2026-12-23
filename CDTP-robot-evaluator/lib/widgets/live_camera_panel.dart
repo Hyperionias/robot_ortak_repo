@@ -83,7 +83,12 @@ class _LiveCameraPanelState extends State<LiveCameraPanel> {
             child: ctrl == null || !ctrl.value.isInitialized
                 ? const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()))
                 : ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 320),
+                    // Yatay tutuşta önizleme ekran yüksekliğine sığsın ki sahanın tamamı görünsün
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.orientationOf(context) == Orientation.landscape
+                          ? (MediaQuery.sizeOf(context).height - 90).clamp(180.0, 640.0)
+                          : 320,
+                    ),
                     child: CameraPreview(
                       ctrl,
                       child: LayoutBuilder(
@@ -102,7 +107,7 @@ class _LiveCameraPanelState extends State<LiveCameraPanel> {
                                 CustomPaint(
                                   painter: _MarkerOverlayPainter(
                                     pose: pose,
-                                    sensorOrientation: tracker.sensorOrientation,
+                                    rotationDegrees: tracker.previewRotationDegrees,
                                   ),
                                 ),
                                 if (_focusIndicator != null)
@@ -214,19 +219,19 @@ class _LiveCameraPanelState extends State<LiveCameraPanel> {
       );
 }
 
-/// Sensör koordinatındaki işaretçi köşelerini (dikey) önizlemeye çizer
+/// Sensör koordinatındaki işaretçi köşelerini (dikey veya yatay) önizlemeye çizer
 class _MarkerOverlayPainter extends CustomPainter {
   final VisionPoseEstimate pose;
-  final int sensorOrientation;
+  final int rotationDegrees;
 
-  _MarkerOverlayPainter({required this.pose, required this.sensorOrientation});
+  _MarkerOverlayPainter({required this.pose, required this.rotationDegrees});
 
   Offset _map(Offset p, Size canvas) {
     final w = pose.imageSize.width;
     final h = pose.imageSize.height;
     late Offset r;
     late Size rs;
-    switch (sensorOrientation) {
+    switch (rotationDegrees) {
       case 90:
         r = Offset(h - p.dy, p.dx);
         rs = Size(h, w);
@@ -263,5 +268,6 @@ class _MarkerOverlayPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _MarkerOverlayPainter old) => old.pose != pose;
+  bool shouldRepaint(covariant _MarkerOverlayPainter old) =>
+      old.pose != pose || old.rotationDegrees != rotationDegrees;
 }

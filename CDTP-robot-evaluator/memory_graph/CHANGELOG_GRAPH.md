@@ -14,6 +14,11 @@
 
 ---
 
+## [2026-12-23] Yön, Dock ve Yatay Telefon Düzeltmeleri
+- **Değişen Düğümler:** `rust:vision`, `rust:ffi`, `rust:simulation`, `dart:svc/aruco_camera_tracker`, `dart:widget/live_camera_panel`, `rust:core_tests`, `test:widget`
+- **Özet:** Kamera 90° dönüşleri görüyor; orijin sıfırlanınca dock kaymıyor; telemetri yaw işareti firmware ile eşlendi (pozitif = SOL), Görev 2'de 4/4 komut doğrulanıyor; yatay tutuşta çerçeve ve önizleme düzeltildi. Android `librobot_core.so` yenilendi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS), `cargo test` 19/19, `flutter test` 27/27.
+
 ## [2026-12-12] Kamera Başlat Butonu ve AppBar Hızlı Kamera Anahtarı Her Modda Görünür Yapıldı
 - **Değişen Düğümler:** `dart:view/test_monitor_screen`
 - **Özet:** `TestMonitorScreen._buildVisionSection()` içindeki `if (!isSim)` gizleme koşulu kaldırıldı ve AppBar'a hızlı kamera aç/kapat ikonu eklendi; böylece simülasyon modu dahil her durumda gerçek kamera başlatılabilir.

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_evaluator/main.dart';
+import 'package:robot_evaluator/services/aruco_camera_tracker.dart';
 import 'package:robot_evaluator/services/robot_connection_service.dart';
 import 'package:robot_evaluator/views/test_monitor_screen.dart';
 import 'package:robot_evaluator/widgets/battery_indicator_widget.dart';
@@ -147,6 +149,29 @@ void main() {
     expect(find.text('11.75 V'), findsOneWidget);
     expect(find.text('Donanımsal CHG Pini:'), findsOneWidget);
     expect(find.text('AKTİF (1)'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('İşaretçi çerçevesi dikey ve yatay tutuşta doğru açıyla çizilmelidir', () {
+    const f = ArucoCameraTracker.previewRotation;
+    expect(f(90, DeviceOrientation.portraitUp), 90);
+    expect(f(90, DeviceOrientation.landscapeLeft), 0);
+    expect(f(90, DeviceOrientation.portraitDown), 270);
+    expect(f(90, DeviceOrientation.landscapeRight), 180);
+  });
+
+  testWidgets('Yatay telefon ekranında (800x360) TestMonitorScreen taşma yapmamalıdır', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    await RobotConnectionService().disconnect();
+    await tester.pumpWidget(const MaterialApp(home: TestMonitorScreen()));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 }

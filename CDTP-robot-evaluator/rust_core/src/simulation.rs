@@ -276,7 +276,8 @@ impl RobotSimulationEngine {
             packet_id: self.packet_counter,
             pitch_deg: round_to(self.pitch, 2),
             roll_deg: round_to(self.roll, 2),
-            yaw_deg: round_to(self.yaw, 1),
+            // Telemetri sözleşmesi (firmware ile aynı): pozitif yaw = SOL, [-180, 180)
+            yaw_deg: round_to((180.0 - self.yaw).rem_euclid(360.0) - 180.0, 1),
             battery_pct: self.battery_level.round() as i32,
             battery_voltage_v: round_to(self.battery_voltage, 2),
             is_charging: self.is_charging,

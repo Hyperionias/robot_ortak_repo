@@ -97,6 +97,7 @@ impl RobotCoreEngine {
         if !self.telemetry_state.ingest(t.clone(), None) {
             return;
         }
+        self.vision.odometry_along_track = self.mode != ConnectionMode::MockSimulation;
         let pose = self.vision.sync_with_telemetry(&t, world_y);
         if self.arbiter.is_evaluating {
             self.arbiter.evaluate_tick(&t, Some(&pose), 1.0, None);
@@ -456,7 +457,7 @@ pub unsafe extern "C" fn robot_core_send_command(
         let cur_y = pose.map(|p| p.world_y).unwrap_or(0.0);
         let cur_yaw = pose
             .map(|p| p.heading_deg)
-            .or_else(|| engine.telemetry_state.latest_telemetry.as_ref().map(|t| t.yaw_deg))
+            .or_else(|| engine.telemetry_state.latest_telemetry.as_ref().map(|t| -t.yaw_deg))
             .unwrap_or(0.0);
         engine.arbiter.register_wearable_command(
             cmd,

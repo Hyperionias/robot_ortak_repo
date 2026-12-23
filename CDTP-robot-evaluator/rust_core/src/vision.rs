@@ -13,6 +13,8 @@ use crate::models::{round_to, MotionClassification, RobotState, RobotTelemetry, 
 
 const DEFAULT_MARKER_PIXEL_WIDTH: f64 = 36.0;
 const VELOCITY_ALPHA: f64 = 0.35;
+const MOUNT_LEARN_MIN_METERS: f64 = 0.05;
+const MOUNT_LEARN_TOLERANCE_RAD: f64 = 25.0 * PI / 180.0;
 const CAM_FORWARD_DEADBAND_MPS: f64 = 0.05;
 const CAM_TURN_DEADBAND_DPS: f64 = 15.0;
 const MAX_LOGGED_FRAMES: usize = 36_000;
@@ -160,8 +162,13 @@ pub struct AprilTagVisionTracker {
     // Gerçek kamera (AprilTag) durumu + Homografi kalibrasyonu
     cam_origin_px: Option<Point2D>,
     cam_origin_world_from_px: Option<Homography3x3>,
+    // Dock piksel olarak saklanır: kamera sabitken orijin sıfırlansa da istasyonun yeri değişmez.
+    cam_dock_corners_px: Option<Vec<Point2D>>,
     cam_dock_world: Option<Point2D>,
-    cam_dock_approach_dir: Option<Point2D>, // İstasyondan robot yaklaşma yönüne birim vektör
+    cam_dock_heading_rad: f64,
+    // Etiketin robota montaj açısı (90° katı): sürüş yönünden otomatik öğrenilir.
+    cam_mount_offset_rad: f64,
+    cam_mount_anchor: Option<(Point2D, RobotState)>,
     cam_last_world: Option<Point2D>,
     cam_last_center_px: Option<Point2D>,
     cam_meters_per_px: f64,
@@ -171,6 +178,8 @@ pub struct AprilTagVisionTracker {
     cam_last_frame_ms: i64,
     last_telemetry_pitch: f64,
     last_telemetry_state: Option<RobotState>,
+    /// Gerçek robotta mesafe tekerlek yolu boyuncadır; simülasyonda dünya x koordinatıdır.
+    pub odometry_along_track: bool,
 }
 
 impl AprilTagVisionTracker {
@@ -223,8 +232,11 @@ impl AprilTagVisionTracker {
             prev_frame_ts_ms: 0,
             cam_origin_px: None,
             cam_origin_world_from_px: None,
+            cam_dock_corners_px: None,
             cam_dock_world: None,
-            cam_dock_approach_dir: None,
+            cam_dock_heading_rad: 0.0,
+            cam_mount_offset_rad: 0.0,
+            cam_mount_anchor: None,
             cam_last_world: None,
             cam_last_center_px: None,
             cam_meters_per_px: 0.0,
@@ -234,6 +246,7 @@ impl AprilTagVisionTracker {
             cam_last_frame_ms: 0,
             last_telemetry_pitch: 0.0,
             last_telemetry_state: None,
+            odometry_along_track: false,
         }
     }
 
@@ -246,6 +259,7 @@ impl AprilTagVisionTracker {
         self.cam_origin_world_from_px = None;
         self.cam_last_world = None;
         self.cam_last_center_px = None;
+        self.cam_mount_anchor = None;
         self.cam_velocity_mps = 0.0;
         self.cam_angular_dps = 0.0;
         self.cam_last_frame_ms = 0;
@@ -283,6 +297,7 @@ impl AprilTagVisionTracker {
                         Self::build_pixel_to_meter_homography(&pose.marker_corners_px);
                 }
             }
+            self.on_world_frame_changed();
             self.estimated_distance_meters = 0.0;
             return;
         }
@@ -306,16 +321,77 @@ impl AprilTagVisionTracker {
         if self.source != VisionSource::ApriltagCamera {
             return false;
         }
-        let Some(world) = self.cam_last_world else {
+        let Some(pose) = self.latest_pose.as_ref().filter(|p| {
+            p.is_marker_detected
+                && p.source == VisionSource::ApriltagCamera
+                && p.marker_corners_px.len() == 4
+        }) else {
             return false;
         };
-        let heading_rad = self.cam_last_heading_deg * PI / 180.0;
-        self.cam_dock_world = Some(world);
-        self.cam_dock_approach_dir = Some(Point2D {
-            x: heading_rad.cos(),
-            y: heading_rad.sin(),
-        });
-        true
+        self.cam_dock_corners_px = Some(pose.marker_corners_px.clone());
+        self.refresh_dock_world();
+        self.cam_dock_world.is_some()
+    }
+
+    /// Orijin homografisi değişince eski dünya koordinatları geçersizdir; dock yeniden hesaplanır.
+    fn on_world_frame_changed(&mut self) {
+        self.cam_last_world = None;
+        self.cam_mount_anchor = None;
+        self.refresh_dock_world();
+    }
+
+    fn refresh_dock_world(&mut self) {
+        let (Some(h), Some(corners)) =
+            (self.cam_origin_world_from_px, self.cam_dock_corners_px.as_ref())
+        else {
+            return;
+        };
+        self.cam_dock_world = h.apply(Self::corner_center(corners));
+        self.cam_dock_heading_rad = Self::world_heading(&h, corners).unwrap_or(0.0);
+    }
+
+    fn corner_center(corners: &[Point2D]) -> Point2D {
+        Point2D {
+            x: corners.iter().map(|c| c.x).sum::<f64>() / 4.0,
+            y: corners.iter().map(|c| c.y).sum::<f64>() / 4.0,
+        }
+    }
+
+    /// Etiketin üst kenarının zemin düzlemindeki açısı (telefonun tutuşundan bağımsız).
+    fn world_heading(h: &Homography3x3, corners: &[Point2D]) -> Option<f64> {
+        let p0 = h.apply(corners[0])?;
+        let p1 = h.apply(corners[1])?;
+        Some((p1.y - p0.y).atan2(p1.x - p0.x))
+    }
+
+    /// Robot düz sürerken hareket yönü ile etiket yönünü karşılaştırıp montaj açısını (0/90/180/270°) bulur.
+    fn learn_mount_offset(&mut self, world: Point2D, tag_heading: f64) {
+        let state = match self.last_telemetry_state {
+            Some(
+                st @ (RobotState::MovingForward
+                | RobotState::MovingBackward
+                | RobotState::StationDocking),
+            ) => st,
+            _ => {
+                self.cam_mount_anchor = None;
+                return;
+            }
+        };
+        let Some((from, _)) = self.cam_mount_anchor.filter(|(_, st)| *st == state) else {
+            self.cam_mount_anchor = Some((world, state));
+            return;
+        };
+        let (dx, dy) = (world.x - from.x, world.y - from.y);
+        if (dx * dx + dy * dy).sqrt() < MOUNT_LEARN_MIN_METERS {
+            return;
+        }
+        let reverse = if state == RobotState::MovingBackward { PI } else { 0.0 };
+        let diff = dy.atan2(dx) + reverse - tag_heading;
+        let snapped = (diff / (PI / 2.0)).round() * (PI / 2.0);
+        if (diff - snapped).abs() <= MOUNT_LEARN_TOLERANCE_RAD {
+            self.cam_mount_offset_rad = snapped.rem_euclid(2.0 * PI);
+        }
+        self.cam_mount_anchor = Some((world, state));
     }
 
     pub fn is_dock_calibrated(&self) -> bool {
@@ -471,26 +547,18 @@ impl AprilTagVisionTracker {
         self.processed_frames += 1;
         let estimate = if let Some(det) = chosen {
             self.detected_frames += 1;
-            // kornia-apriltag köşeleri [TR, BR, BL, TL] sırasındadır;
-            // standart [TL, TR, BR, BL] saat sırasına çeviriyoruz.
-            let corners = vec![
-                Point2D {
-                    x: det.quad.corners[3].x as f64,
-                    y: det.quad.corners[3].y as f64,
-                },
-                Point2D {
-                    x: det.quad.corners[0].x as f64,
-                    y: det.quad.corners[0].y as f64,
-                },
-                Point2D {
-                    x: det.quad.corners[1].x as f64,
-                    y: det.quad.corners[1].y as f64,
-                },
-                Point2D {
-                    x: det.quad.corners[2].x as f64,
-                    y: det.quad.corners[2].y as f64,
-                },
-            ];
+            // `quad.corners` görüntü konumuna göre sıralıdır ve etiketin dönüşünü taşımaz (90° belirsizlik).
+            // Çözülen dönüşü içeren homografi ile etiketin kendi köşeleri [TL, TR, BR, BL] alınır.
+            let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+                .into_iter()
+                .map(|(x, y)| {
+                    let p = det.quad.homography_project(x, y);
+                    Point2D {
+                        x: p.x as f64,
+                        y: p.y as f64,
+                    }
+                })
+                .collect();
             self.process_marker_detection(
                 true,
                 det.id as usize,
@@ -573,6 +641,7 @@ impl AprilTagVisionTracker {
             }
             if self.cam_origin_world_from_px.is_none() {
                 self.cam_origin_world_from_px = Self::build_pixel_to_meter_homography(&corners);
+                self.on_world_frame_changed();
             }
 
             // Denetim Düzeltmesi (#1): Başlangıç karesinden kurulan düzlemsel homografi ile
@@ -589,19 +658,17 @@ impl AprilTagVisionTracker {
             let displacement = (world_pt.x.powi(2) + world_pt.y.powi(2)).sqrt();
             self.estimated_distance_meters = round_to(displacement, 3);
 
+            let tag_heading = self
+                .cam_origin_world_from_px
+                .and_then(|h| Self::world_heading(&h, &corners))
+                .unwrap_or(heading * PI / 180.0);
+            self.learn_mount_offset(world_pt, tag_heading);
+
             if let Some(prev_world) = self.cam_last_world {
                 let dx = world_pt.x - prev_world.x;
                 let dy = world_pt.y - prev_world.y;
-                // Yönelim (heading) vektörü homografi düzleminde de aynı yöndedir
-                let head_world = self
-                    .cam_origin_world_from_px
-                    .and_then(|h| {
-                        let p0 = h.apply(corners[0])?;
-                        let p1 = h.apply(corners[1])?;
-                        Some((p1.y - p0.y).atan2(p1.x - p0.x))
-                    })
-                    .unwrap_or(heading * PI / 180.0);
-                let signed = dx * head_world.cos() + dy * head_world.sin();
+                let forward = tag_heading + self.cam_mount_offset_rad;
+                let signed = dx * forward.cos() + dy * forward.sin();
                 self.cam_velocity_mps =
                     self.cam_velocity_mps * (1.0 - VELOCITY_ALPHA) + (signed / dt_sec) * VELOCITY_ALPHA;
 
@@ -687,10 +754,10 @@ impl AprilTagVisionTracker {
             // Çok yakınsa açı kararsızlığını yoksay
             return (Some(dist), true);
         }
-        let Some(dir) = self.cam_dock_approach_dir else {
-            return (Some(dist), true);
-        };
-        let dot = (dx * dir.x + dy * dir.y) / dist;
+        // Robot istasyona önü dönük oturur ve arkasından yaklaşır; kalibrasyonda ters de durabilir.
+        // Bu yüzden koni robotun boylamasına ekseninde aranır, yandan yaklaşma reddedilir.
+        let axis = self.cam_dock_heading_rad + self.cam_mount_offset_rad;
+        let dot = ((dx * axis.cos() + dy * axis.sin()) / dist).abs();
         let angle_deg = dot.clamp(-1.0, 1.0).acos() * 180.0 / PI;
         (Some(dist), angle_deg <= DOCK_HALF_CONE_DEG)
     }
@@ -733,7 +800,8 @@ impl AprilTagVisionTracker {
         self.process_frame_from_world_state(
             telemetry.distance_traveled_m,
             world_y,
-            telemetry.yaw_deg,
+            // Telemetride pozitif yaw = SOL (firmware odometrisi); görüntü ekseninde pozitif = SAĞ.
+            -telemetry.yaw_deg,
             telemetry.pitch_deg,
             Some(telemetry.robot_state),
             true,
@@ -777,7 +845,11 @@ impl AprilTagVisionTracker {
         let step_dx = world_x - self.prev_world_x;
         let step_dy = world_y - self.prev_world_y;
         let yaw_rad = yaw_deg * PI / 180.0;
-        let signed_dist = step_dx * yaw_rad.cos() + step_dy * yaw_rad.sin();
+        let signed_dist = if self.odometry_along_track {
+            step_dx
+        } else {
+            step_dx * yaw_rad.cos() + step_dy * yaw_rad.sin()
+        };
         let signed_speed = signed_dist / dt_sec;
 
         let mut d_yaw = yaw_deg - self.prev_heading_deg;

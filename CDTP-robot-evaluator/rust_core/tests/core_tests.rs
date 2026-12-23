@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use robot_core::arbiter::MissionArbiter;
 use robot_core::models::{
-    EvaluationReport, MissionType, RobotState, RobotTelemetry, TestResult, WifiTransportProtocol,
+    EvaluationReport, MissionType, MotionClassification, RobotState, RobotTelemetry, TestResult, WifiTransportProtocol,
 };
 use robot_core::report::AuditReportVault;
 use robot_core::security::OwaspSecurityGuard;
@@ -822,7 +822,8 @@ fn test_15_transport_auto_reconnect_backoff_circuit_breaker_and_tls13_pinning() 
         .unwrap());
 
     let mut breaker_opened = false;
-    for _ in 0..30 {
+    // Windows kapalı porta bağlanmayı ~2 sn sonra reddeder; iki deneme için yeterli süre tanı
+    for _ in 0..400 {
         let m = tr.metrics();
         if m.is_circuit_breaker_open {
             breaker_opened = true;
@@ -834,4 +835,142 @@ fn test_15_transport_auto_reconnect_backoff_circuit_breaker_and_tls13_pinning() 
     assert!(breaker_opened, "Yeniden bağlanma tükenince circuit breaker açılmalı");
     tr.disconnect();
     handle.join().unwrap();
+}
+
+/// Tepe kamerası: etiket saha üzerinde (x, y) metre konumunda, `deg` derece (saat yönü) dönük.
+/// `phone_deg` telefonun tutuşudur: 0 = yatay, 180 = ters yatay, 90/270 = dikey.
+fn camera_view(x: f64, y: f64, deg: f64, phone_deg: usize) -> (Vec<u8>, usize, usize) {
+    const W: usize = 1280;
+    const H: usize = 720;
+    const PX_PER_M: f64 = 700.0;
+    let cell = 0.08 * PX_PER_M / 8.0;
+    let tag = render_tag36h11_image(0, 100, 100, 0, 0, 10);
+    let (sin, cos) = (deg * PI / 180.0).sin_cos();
+    let (cx, cy) = (300.0 + x * PX_PER_M, 360.0 + y * PX_PER_M);
+    let mut img = vec![235u8; W * H];
+    for py in 0..H {
+        for px in 0..W {
+            let mut sum = 0.0;
+            for (ox, oy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
+                let (dx, dy) = (px as f64 + ox - cx, py as f64 + oy - cy);
+                let u = (dx * cos + dy * sin) / cell * 10.0 + 50.0;
+                let v = (dy * cos - dx * sin) / cell * 10.0 + 50.0;
+                sum += if (0.0..100.0).contains(&u) && (0.0..100.0).contains(&v) {
+                    tag[v as usize * 100 + u as usize] as f64
+                } else {
+                    235.0
+                };
+            }
+            img[py * W + px] = (sum / 4.0) as u8;
+        }
+    }
+    match phone_deg {
+        0 => (img, W, H),
+        180 => (img.into_iter().rev().collect(), W, H),
+        90 | 270 => {
+            let mut out = vec![0u8; W * H];
+            for py in 0..H {
+                for px in 0..W {
+                    let (nx, ny) = if phone_deg == 90 {
+                        (H - 1 - py, px)
+                    } else {
+                        (py, W - 1 - px)
+                    };
+                    out[ny * H + nx] = img[py * W + px];
+                }
+            }
+            (out, H, W)
+        }
+        _ => unreachable!(),
+    }
+}
+
+fn see(t: &mut AprilTagVisionTracker, x: f64, y: f64, deg: f64, phone: usize, ms: i64) -> VisionPoseEstimate {
+    let (img, w, h) = camera_view(x, y, deg, phone);
+    let p = t.process_gray_frame(&img, w, h, Some(ms)).unwrap();
+    assert!(p.is_marker_detected, "etiket okunmalı: {deg}° telefon {phone}°");
+    p
+}
+
+fn angle_diff(a: f64, b: f64) -> f64 {
+    (a - b + 180.0).rem_euclid(360.0) - 180.0
+}
+
+#[test]
+fn test_16_camera_heading_has_no_90_degree_ambiguity_in_any_phone_orientation() {
+    for phone in [0, 90, 180, 270] {
+        let mut t = AprilTagVisionTracker::new();
+        let h0 = see(&mut t, 0.0, 0.0, 0.0, phone, 1000).heading_deg;
+        for (i, deg) in [30.0, 60.0, 90.0, 135.0, 180.0, 270.0, 330.0].into_iter().enumerate() {
+            let h = see(&mut t, 0.0, 0.0, deg, phone, 2000 + i as i64 * 1000).heading_deg;
+            assert!(
+                angle_diff(h - h0, deg).abs() < 3.0,
+                "telefon {phone}°: {deg}° dönüş {} ölçüldü",
+                angle_diff(h, h0)
+            );
+        }
+    }
+}
+
+#[test]
+fn test_17_dock_survives_origin_reset_and_side_approach_is_rejected() {
+    for phone in [0, 90, 180, 270] {
+        let mut t = AprilTagVisionTracker::new();
+        // Robot istasyonda önü istasyona (180°) dönük; önce dock, sonra başlangıçta orijin
+        see(&mut t, 0.0, 0.0, 180.0, phone, 1000);
+        assert!(t.calibrate_dock_at_current_position());
+        see(&mut t, 0.6, 0.0, 0.0, phone, 2000);
+        t.reset_origin(None, None);
+        let start = see(&mut t, 0.6, 0.0, 0.0, phone, 3000);
+        let d = start.dock_distance_meters.unwrap();
+        assert!((d - 0.6).abs() < 0.09, "telefon {phone}°: dock 0.60 m yerine {d}");
+        assert!(!start.in_docking_cone);
+        assert!(see(&mut t, 0.2, 0.0, 180.0, phone, 4000).in_docking_cone);
+        assert!(!see(&mut t, 0.0, 0.2, 180.0, phone, 5000).in_docking_cone);
+    }
+}
+
+#[test]
+fn test_18_forward_direction_learned_for_any_tag_mount_and_phone_orientation() {
+    for phone in [0, 90, 180] {
+        for mount in [0.0, 90.0, 180.0, 270.0] {
+            let mut t = AprilTagVisionTracker::new();
+            let mut tel = tel(1000, 0.0, RobotState::MovingForward, 0.0);
+            let mut ms = 1000;
+            let mut drive = |t: &mut AprilTagVisionTracker, state, from: f64, to: f64| {
+                tel.robot_state = state;
+                t.sync_with_telemetry(&tel, 0.0);
+                let mut last = MotionClassification::StaticBalance;
+                for i in 0..=5 {
+                    ms += 200;
+                    let x = from + (to - from) * i as f64 / 5.0;
+                    last = see(t, x, 0.0, mount, phone, ms).motion_class;
+                }
+                last
+            };
+            let f = drive(&mut t, RobotState::MovingForward, 0.0, 0.4);
+            assert_eq!(f, MotionClassification::MovingForward, "montaj {mount}° telefon {phone}°");
+            let b = drive(&mut t, RobotState::MovingBackward, 0.4, 0.0);
+            assert_eq!(b, MotionClassification::MovingBackward, "montaj {mount}° telefon {phone}°");
+        }
+    }
+}
+
+#[test]
+fn test_19_telemetry_yaw_positive_is_left_and_odometry_follows_track() {
+    let mut t = AprilTagVisionTracker::new();
+    t.odometry_along_track = true;
+    let mut step = |ms: i64, yaw: f64, x: f64| {
+        let mut tel = tel(ms, 0.0, RobotState::Balancing, x);
+        tel.yaw_deg = yaw;
+        t.sync_with_telemetry(&tel, 0.0).motion_class
+    };
+    step(1000, 0.0, 0.0);
+    assert_eq!(step(2000, 90.0, 0.0), MotionClassification::TurningLeft);
+    assert_eq!(step(3000, 0.0, 0.0), MotionClassification::TurningRight);
+    step(4000, 90.0, 0.0);
+    step(5000, 180.0, 0.0);
+    step(6000, 180.0, 0.0);
+    // Robot arkasını dönmüşken de tekerlek yolu artıyorsa ileri gidiyordur
+    assert_eq!(step(7000, 180.0, 0.3), MotionClassification::MovingForward);
 }
