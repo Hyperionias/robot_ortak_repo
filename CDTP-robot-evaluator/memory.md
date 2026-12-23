@@ -3,11 +3,11 @@
 
 # MEMORY.MD — Modül D Proje Belleği, Durum Takibi ve Kararlar
 
-> **Son Güncelleme:** 27 Kasım 2026 (Saf Rust Çekirdeğine Geçiş + 11 Denetim Maddesinin Çözümü)  
+> **Son Güncelleme:** 23 Aralık 2026 (Güncel durum ve açık işler `memory_graph/` içindedir)  
 > **Modül:** Modül D (Mobil Değerlendirme & Hakem Uygulaması)  
 > **Sorumlu:** Mert Danacı (Bilgisayar Mühendisliği)  
 > **Dönem:** 2026-2027 Güz Yarıyılı  
-> **Kalan Süre:** 28 Gün (Nihai Teslim / Deadline: 25 Aralık 2026)
+> **Nihai Teslim:** 25 Aralık 2026
 
 ---
 
@@ -52,7 +52,11 @@
   * [x] `rust_core/`: Tüm bilgisayarlı görü (`kornia-apriltag` Tag36H11 + 4 köşe düzlemsel homografi + 90° dock konisi), asenkron haberleşme (Tokio WS/TCP/UDP), OWASP güvenlik (katı HMAC zorunluluğu + JWT + Nonce Replay + Rate Limit), 1 Hz telemetri & 2000 ms Watchdog, 60 Hz simülasyon, Görev 1-4 hakem motoru, SHA-256 + Ed25519 + `krilla` PDF rapor üretimi %100 Saf Rust'a taşındı.
   * [x] `opencv_dart`, `pdf`, `cryptography`, `crypto` paketleri kaldırıldı; Flutter ince UI + kamera kabuğu `dart:ffi` (`lib/rust/robot_core_bridge.dart`) ile `librobot_core.so` / `robot_core.dll`'e bağlandı.
   * [x] `AUDIT_REPORT.md` içindeki 11 sorun (eğik tripod homografi düzeltmesi, 800 ms kamera AF/AE yakınsama gecikmesi, `dispose()` sızıntı çözümü + Android `WAKE_LOCK`, TCP satır tamponlamalı okuma / UDP el sıkışma & port düzeltmesi, Görev 2 canlı mod buton gizleme + yön kontrolü, Görev 1 kesintisiz denge & geri dönüş projeksiyonu, Görev 3 90° koni açısı & `CHG=0` yarışı, Görev 4 taşma esnekliği, PDF + `.signed.json` birlikte paylaşım ve bozuk dosya uyarısı) çözüldü.
-* [ ] **Açık İşler**
-  * [ ] Firmware ekibiyle CRC/HMAC formatı ve ACK/PONG çerçeveleri sabitlenmeli (`protocol.json` ile uyumlu).
+* [x] **ARALIK DÜZELTMELERİ (12–23 Aralık 2026)** — ayrıntı: `memory_graph/CHANGELOG_GRAPH.md`
+  * [x] Görev 2 için 4 komut zorunluluğu, otomatik yeniden bağlanma, TLS 1.3 pinleme, varsayılan katı HMAC, çok sayfalı PDF.
+  * [x] Kamera yönü, dock kalibrasyonu, yaw işareti, yatay telefon ve Görev 2/3 yanlış KALDI düzeltmeleri.
+* [ ] **Açık İşler** — tam liste: `memory_graph/CONTRACTS_AND_DECISIONS.md` §4
+  * [x] Depodaki firmware ile HMAC, ACK/NACK ve PONG çerçeveleri kodda eşlendi (12 Aralık 2026; CRC kullanılmıyor).
+  * [ ] Robot ekibinin 23 Aralık firmware sürümü `wifi_link` modülüyle birleştirilmeli; şu hâliyle uygulama bağlanamaz.
   * [ ] Gerçek cihazda AprilTag (Tag36H11, ID 0, 8×8 cm) saha testi (ışık, mesafe, tripod açısı).
 * [ ] **FAZ 6: Final Jüri Saha Demosu (Sıradaki Aşama)**

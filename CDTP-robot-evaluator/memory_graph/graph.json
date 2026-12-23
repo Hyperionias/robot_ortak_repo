@@ -650,7 +650,7 @@
       "path": "protocol.json",
       "summary": "Robot-Mobil arası 1 Hz telemetri, komut zarfı ve OWASP güvenlik protokolü spesifikasyonu",
       "symbols": ["RobotTelemetryAndCommandProtocol"],
-      "invariants": ["DRIFT: Ö4.2 alanında hâlâ ArUco ID:42 yazıyor; kod AprilTag Tag36H11 ID:0 kullanıyor"],
+      "invariants": ["DRIFT: WSS/UDP/REST, crc ve hız sınırları firmware ve Rust çekirdeğiyle aynı değil"],
       "status": "drift"
     },
     {
@@ -661,7 +661,7 @@
       "path": "config/microservices_config.json",
       "summary": "Mikroservis port, rate limit, vision ve hakem parametreleri JSON şablonu",
       "symbols": ["microservices_config"],
-      "invariants": ["DRIFT: Çalışma zamanında yüklenmiyor; aruco_marker_id=42 / DICT_4X4_50 eski kalıntı içerir"],
+      "invariants": ["DRIFT: Çalışma zamanında yüklenmiyor; hız sınırı değerleri security.rs ile farklı"],
       "status": "drift"
     },
     {

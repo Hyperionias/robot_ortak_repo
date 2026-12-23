@@ -14,6 +14,11 @@
 
 ---
 
+## [2026-12-23] Hafıza ve Kural Dosyaları Güncel Kodla Eşitlendi
+- **Değişen Düğümler:** `cfg:protocol`, `cfg:microservices_config` (yalnız belge; kod değişmedi)
+- **Özet:** Firmware HMAC/ACK maddesi kodda çözüldüğü için açık işlerden çıktı; taşıma, hız sınırı ve komut imzası kaymaları ile öncelikli açık işler (`CONTRACTS_AND_DECISIONS.md` §4) eklendi. Robot ekibinin depoda olmayan 23 Aralık firmware sürümünün uygulamayla uyumsuzluğu kaydedildi. README yeniden yazıldı, iki depo ve cihaz değiştirme kuralı `AGENTS.md` içine girdi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS).
+
 ## [2026-12-23] Görev 2: Testten Önceki Komut Etiketi Yok Sayılıyor
 - **Değişen Düğümler:** `rust:arbiter`, `rust:core_tests`
 - **Özet:** Firmware `last_command` etiketini sakladığından, testten önce verilen komut (örn. İLERİ) testin ilk komutu sayılıyor, gerçek komut ise fark edilmiyordu (3/4 KALDI). İlk karede duran robotun etiketi artık yok sayılır; aynı komut tekrarlanınca robotun harekete geçmesinden anlaşılır. Android `librobot_core.so` yenilendi.

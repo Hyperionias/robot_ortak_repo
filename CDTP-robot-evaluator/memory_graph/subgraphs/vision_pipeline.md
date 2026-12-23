@@ -38,4 +38,4 @@ flowchart LR
 4. **Etiket Yönü:** `kornia` `quad.corners` dönüş bilgisini taşımaz; köşeler `homography_project(±1, ±1)` ile alınır. Etiketin robota montaj açısı (90° katı) düz sürüşte `learn_mount_offset` ile öğrenilir.
 5. **Telefon Tutuşu:** Hesaplar etikete göredir; yatay, ters yatay ve dikey tutuşta aynıdır. Kalibrasyondan sonra telefon oynatılmamalıdır. Çerçeve çizimi `previewRotation` kullanır.
 6. **Yaw İşareti:** Telemetride pozitif = SOL (firmware), görüntü ekseninde pozitif = SAĞ; dönüşüm `sync_with_telemetry` içindedir.
-7. **Doküman Kayması:** `protocol.json` ve `microservices_config.json` içindeki `ArUco DICT_4X4_50 ID:42` ifadeleri eskidir; aktif kod `AprilTag Tag36H11 ID:0` kullanır.
+7. **Adlandırma:** Dosya/sınıf adlarındaki `aruco` tarihseldir; kod ve config `AprilTag Tag36H11 ID:0` kullanır.

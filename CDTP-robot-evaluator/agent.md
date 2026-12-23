@@ -16,7 +16,7 @@
 Sen, **Mert Danacı** adına **Modül D: Mobil Kamera Tabanlı İzleme, Hakem ve Değerlendirme Sistemi**ni geliştiren otonom bir AI yazılım geliştirme ajanısın.
 
 Bu projedeki nihai hedefin:
-1. Sabit konumlandırılmış akıllı telefon kamerası ile iki tekerlekli robotun hareketini (statik denge, ileri, geri, dönüş, toparlanma) ve mesafesini bilgisayarlı görü (ArUco / OpenCV) ile gerçek zamanlı takip etmek,
+1. Sabit konumlandırılmış akıllı telefon kamerası ile iki tekerlekli robotun hareketini (statik denge, ileri, geri, dönüş, toparlanma) ve mesafesini bilgisayarlı görü (AprilTag) ile gerçek zamanlı takip etmek,
 2. Robot ana mikrokontrolcüsü ile 1 Hz sıklığında kablosuz telemetri (batarya şarj yüzdesi, anlık eğim açısı, durum bilgisi) kurmak,
 3. Şartnamede tanımlanan **4 temel test görevini** zaman damgalı olarak denetleyip otomatik **GEÇTİ (PASS) / KALDI (FAIL)** kararını vermek,
 4. Test bitiminde kamera kaydı/zaman damgalı logları içeren ve sonradan elle manipüle edilemeyen **şifrelenmiş/imzalı dijital değerlendirme raporu** üretmektir.
@@ -98,4 +98,4 @@ flowchart TD
 
 1. **Hiçbir zaman donanımı bekleme:** Donanım olmadan da tüm sistemi sahte veri jeneratörleri (mock stream), örnek video dosyaları veya web-kamera ile uçtan uca çalışır hale getir.
 2. **Kural dosyasını (`rules.md`) referans al:** Şartname değerlerini (`0.8-1.2 m`, `1 Hz`, `2 s timeout`, `30 s denge`) kod içerisine hard-code sabitler (`AppConstants`) olarak tanımla.
-3. **Bellek dosyasını (`memory.md`) güncel tut:** Tamamlanan her özelliği ve bir sonraki yapılacak adımı `memory.md` içine kaydet.
+3. **Hafızayı güncel tut:** Her değişikliği `memory_graph/` içine kaydet (bkz. `AGENTS.md`); `memory.md` tarihsel günlüktür.

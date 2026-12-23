@@ -2,7 +2,7 @@
 
 > **Proje:** YTÜ EEF ÇDTP Grup 27 — Modül D Mobil Değerlendirme Uygulaması  
 > **Geliştirici Sorumlusu:** Mert Danacı  
-> **Kullanım Kuralı:** Ajan her görevi bitirdiğinde kutucuğu `[x]` olarak işaretler ve `memory.md` dosyasındaki mevcut durumu günceller.
+> **Kullanım Kuralı:** Ajan her görevi bitirdiğinde kutucuğu `[x]` olarak işaretler ve `memory_graph/` dosyalarını günceller (bkz. `AGENTS.md`).
 
 ---
 
@@ -98,5 +98,7 @@
 - [x] **Task 6.0: Mobil Uygulama Denetimi & %100 Saf Rust Çekirdeğine Geçiş**
   - Tüm denetim bulguları `AUDIT_REPORT.md` içine kaydedildi ve 11 madde düzeltildi.
   - Görüntü işleme (`kornia-apriltag` Tag36H11 + düzlemsel homografi), haberleşme (`tokio` WS/TCP/UDP), OWASP güvenlik, simülasyon, hakem motoru ve PDF/Ed25519 raporlama (`krilla`) `rust_core/` içine taşınıp `dart:ffi` ile bağlandı.
+- [x] **Task 6.0b: Firmware Protokol Eşlemesi ve Hakem Düzeltmeleri** (12–23 Aralık 2026)
+  - İmzalı telemetri/ACK/PONG, yeniden bağlanma, yaw işareti, dock kalibrasyonu ve Görev 2/3 kararları düzeltildi.
 - [ ] **Task 6.1: Uçtan Uca Bütünleşik Test**
   - Tüm sistemi fiziksel robot + AprilTag (Tag36H11, ID 0, 8×8 cm) ile canlı saha testinden geçir.

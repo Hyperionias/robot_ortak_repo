@@ -27,5 +27,7 @@ py memory_graph/graph_tool.py --verify
 
 ## EMİR 4 — TEK YETKİLİ HAFIZA & MİMARİ KIRMIZI ÇİZGİLER
 - **Tek Yetkili Hafıza:** Güncel mimari gerçekliği `memory_graph/` taşır; `agent.md` ve `memory.md` tarihsel referanstır.
+- **İki Depo:** Uygulama kodu iki GitHub deposunda aynıdır: `CDTP-robot-evaluator` (kök) ve `robot_ortak_repo/CDTP-robot-evaluator/`. Birinde yapılan kod/hafıza değişikliğini diğerine de taşı. Yalnız ilkinde: `tools/robot_simulator/`, `PROJE_OZETI.md`. Yalnız ikincisinde: `twip_firmware/`, `cdtp_eldiven/`.
+- **Cihaz Değiştirme:** İşe başlarken `git pull`, bitince commit + push; hafıza dosyaları güncellenmeden push etme.
 - **Türkçe Yol (`ç`) Yasağı:** Windows'ta `flutter` / `gradle` / `ndk` komutlarını doğrudan `çok disiplinli PROJE` yolundan çalıştırma; `.\build_and_install.ps1` veya `subst P:` ASCII sürücüsü kullan.
 - **Hakem Bütünlüğü:** Elle `forcePass` / skor değiştirme ekleme; gerçek (`vault`) ve simülasyon (`sim_vault`) kasalarını karıştırma; FFI stringlerini `robot_core_free_string` ile serbest bırakmayı unutma.

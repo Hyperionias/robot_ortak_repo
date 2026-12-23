@@ -2,15 +2,16 @@
 
 > **Proje:** YTÜ EEF ÇDTP Grup 27 — Modül D (Mobil Değerlendirme & Hakem Uygulaması)  
 > **Mimari:** İnce Flutter UI/Kamera Kabuğu + %100 Saf Rust Çekirdeği (`rust_core/` ↔ `dart:ffi`)  
-> **Teslim Tarihi:** 25 Aralık 2026 | **Son Güncelleme:** 2026-11-27  
+> **Teslim Tarihi:** 25 Aralık 2026 | **Son Güncelleme:** 2026-12-23  
 > **Token Kuralı:** Tüm kodu okumak yerine önce bu indeksten ilgili 1–2 alt-grafı aç veya `py memory_graph/graph_tool.py --query <terim>` çalıştır.
 
 ---
 
 ## 1. Anlık Proje Durumu
-- **Tamamlanan:** Faz 1–5, 1 Kasım denetimi, **27 Kasım %100 Saf Rust çekirdek geçişi** ve `AUDIT_REPORT.md` içindeki 11 kritik denetim maddesi (`rust_core/src/*`).
-- **Güncel Çalışma Ağacı:** Android kamerasında `ResolutionPreset.high` (720p), sürekli `FocusMode.auto`, dokunarak odaklama (`focusAt`), odak kilidi (`toggleFocusLock`), `WAKE_LOCK` + `usesCleartextTraffic="true"` aktif.
-- **Açık İşler:** (1) Firmware ekibiyle CRC/HMAC ve ACK/PONG çerçevelerinin kesinleştirilmesi, (2) Gerçek robot + AprilTag (`Tag36H11`, ID `0`, `8×8 cm`) saha testi (Faz 6 Final Jüri Demosu).
+- **Tamamlanan:** Faz 1–5, 1 Kasım denetimi, **27 Kasım %100 Saf Rust çekirdek geçişi** ve `AUDIT_REPORT.md` içindeki 11 kritik denetim maddesi (`rust_core/src/*`). 12 Aralık güvenlik/yeniden bağlanma sertleştirmesi ve 23 Aralık yön, dock, Görev 2/3 düzeltmeleri.
+- **Kamera:** 720p (`ResolutionPreset.high`), sürekli `FocusMode.auto`, dokunarak odaklama (`focusAt`), odak kilidi (`toggleFocusLock`).
+- **Firmware uyumu:** Depodaki `twip_firmware` (`robot_ortak_repo`) 8080 WS + ham TCP ve imzalı çerçeve konuşur; simülatörle doğrulandı. **Robot ekibinin 23 Aralık sürümünde bu modül yok, uygulama ona bağlanamaz**; iki sürüm birleştirilmeli.
+- **Açık İşler:** öncelik sırasıyla [CONTRACTS_AND_DECISIONS.md §4](./CONTRACTS_AND_DECISIONS.md) içindedir. İlk ikisi: firmware birleştirme, sonra gerçek robot + AprilTag saha testi (Faz 6).
 
 ---
 
@@ -50,7 +51,7 @@ flowchart TD
 1. **Türkçe Yol (`ç`) Kuralı:** Windows'ta `flutter` / `gradle` / `ndk` asla doğrudan `çok disiplinli PROJE` yolunda çalıştırılmaz; `build_and_install.ps1` veya `subst P:` ile ASCII sürücüye bağlanarak çalıştırılır.
 2. **Sahte Geçiş Yasağı (Ö4.3):** `MissionArbiter` içinde elle `forcePass` veya skor manipülasyonu kesinlikle yasaktır; her görev yalnız otomatik alt kriterlerle geçer.
 3. **1 Hz & 2000 ms Watchdog (Ö4.1):** Son telemetri paketinden itibaren `> 2000 ms` geçerse `TimeoutAlert` tetiklenir ve aktif hakem testi geçersiz/FAIL sayılır.
-4. **AprilTag & Homografi (Ö4.2):** Kod `Tag36H11`, ID `0`, `8×8 cm` ve 4 köşeli `3×3` düzlemsel homografi (`H_origin_inv`) kullanır; eski `ArUco ID:42` referansları doküman kaymasıdır (bkz. `CONTRACTS_AND_DECISIONS.md`).
+4. **AprilTag & Homografi (Ö4.2):** Kod `Tag36H11`, ID `0`, `8×8 cm` ve 4 köşeli `3×3` düzlemsel homografi (`H_origin_inv`) kullanır. Eski belgelerdeki `ArUco ID:42` geçersizdir.
 5. **Çift İzole Kasa (Ö4.4):** Gerçek test raporları (`RAPOR-*`, `vault`) ve simülasyon raporları (`SIM-RAPOR-*`, `sim_vault`) fiziksel olarak ayrı klasörlerde tutulur ve asla karıştırılmaz.
 6. **FFI Bellek Güvenliği:** Rust'tan dönen her `*mut c_char` Dart tarafında `_unwrapJson` `finally` bloğunda `robot_core_free_string` ile serbest bırakılır; kamera tamponu `_frameBuf` yeniden kullanılır.
 7. **Görev 2 Canlı Mod Kısıtı:** Canlı robot modunda Görev 2 manuel komut çubuğu UI'da gizlenir (yalnız simülasyonda görünür).

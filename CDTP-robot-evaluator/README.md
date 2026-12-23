@@ -1,17 +1,27 @@
-# robot_evaluator
+# robot_evaluator — Mobil Hakem Uygulaması (Modül D)
 
-A new Flutter project.
+YTÜ EEF ÇDTP Grup 27'nin iki tekerlekli hasta destek robotunu telefon kamerası ve Wi-Fi telemetrisiyle izleyen, Görev 1–4 için otomatik GEÇTİ/KALDI kararı veren ve imzalı PDF rapor üreten Android uygulaması.
 
-## Getting Started
+**Yapı:** ince Flutter arayüzü (`lib/`) + saf Rust çekirdek (`rust_core/`), aralarında `dart:ffi`.
 
-This project is a starting point for a Flutter application.
+## Nereden başlamalı?
+| İhtiyaç | Dosya |
+|---|---|
+| Yapay zeka ajanı kuralları | [AGENTS.md](./AGENTS.md) |
+| Güncel mimari ve proje durumu | [memory_graph/INDEX.md](./memory_graph/INDEX.md) |
+| Şartname kuralları | [rules.md](./rules.md) |
+| Derleme ve test komutları | [memory_graph/subgraphs/build_ops.md](./memory_graph/subgraphs/build_ops.md) |
+| Robot ve eldiven yazılımı | [../README.md](../README.md) |
 
-A few resources to get you started if this is your first Flutter project:
+## Kurulum (yeni bilgisayar)
+1. Git, Flutter (Dart `^3.13.7`), Android SDK + NDK, Rust + `cargo-ndk`, Python 3 kurun.
+2. Depoyu Türkçe karakter ve boşluk içermeyen bir yola klonlayın (örn. `C:\dev\`).
+3. `flutter pub get` çalıştırın; `android/local.properties` bu sırada yeniden oluşur.
+4. Telefona kurulum: `.\build_and_install.ps1`. Hazır `librobot_core.so` depodadır; Rust kodu değiştiyse `-RebuildRust` ekleyin.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Test
+```powershell
+cd rust_core; cargo test; cargo build --release; cd ..
+flutter analyze; flutter test
+py memory_graph/graph_tool.py --verify
+```
