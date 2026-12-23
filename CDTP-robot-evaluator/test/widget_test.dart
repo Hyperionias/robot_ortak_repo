@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:robot_evaluator/main.dart';
+import 'package:robot_evaluator/microservices/mission_arbiter_service/mission_arbiter_microservice.dart';
+import 'package:robot_evaluator/models/mission_type.dart';
 import 'package:robot_evaluator/services/aruco_camera_tracker.dart';
 import 'package:robot_evaluator/services/robot_connection_service.dart';
 import 'package:robot_evaluator/views/test_monitor_screen.dart';
@@ -173,5 +175,33 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: TestMonitorScreen()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Her görev ekranı, önceki görevden bağımsız olarak kendi maddelerini göstermelidir', (
+    WidgetTester tester,
+  ) async {
+    await RobotConnectionService().disconnect();
+    final arbiter = MissionArbiterMicroservice();
+    // Ön izleme metinleri hakem motorununkilerle aynı kalmalı
+    for (final m in MissionType.values) {
+      arbiter.startMission(m);
+      expect(arbiter.currentProgress.checklistItems, m.checklistPreview);
+      await arbiter.stopMission();
+    }
+    // Son çalışan görev Görev 3 olsun
+    arbiter.startMission(MissionType.autoDockingCharge);
+    await arbiter.stopMission();
+
+    for (final m in MissionType.values) {
+      await tester.pumpWidget(
+        MaterialApp(home: TestMonitorScreen(key: ValueKey(m), selectedMission: m)),
+      );
+      await tester.pumpAndSettle();
+      for (final other in MissionType.values) {
+        for (final item in other.checklistPreview) {
+          expect(find.text(item), other == m ? findsOneWidget : findsNothing);
+        }
+      }
+    }
   });
 }

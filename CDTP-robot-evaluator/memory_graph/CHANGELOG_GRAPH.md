@@ -14,6 +14,26 @@
 
 ---
 
+## [2026-12-23] Görev 2: Testten Önceki Komut Etiketi Yok Sayılıyor
+- **Değişen Düğümler:** `rust:arbiter`, `rust:core_tests`
+- **Özet:** Firmware `last_command` etiketini sakladığından, testten önce verilen komut (örn. İLERİ) testin ilk komutu sayılıyor, gerçek komut ise fark edilmiyordu (3/4 KALDI). İlk karede duran robotun etiketi artık yok sayılır; aynı komut tekrarlanınca robotun harekete geçmesinden anlaşılır. Android `librobot_core.so` yenilendi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS), `cargo test` 22/22, `flutter test` 30/30.
+
+## [2026-12-23] Her Görev Ekranı Kendi Kontrol Listesini Gösteriyor
+- **Değişen Düğümler:** `dart:models/mission_type`, `dart:view/test_monitor_screen`, `test:widget`
+- **Özet:** Test başlamadan önce ekranda hakem motorunun son çalıştırdığı görevin maddeleri kalıyordu (örn. hepsinde 3.1–3.4). Artık açılan görevin boş listesi (`checklistPreview`) gösterilir; puanlama değişmedi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS), `flutter test` 30/30.
+
+## [2026-12-23] Görev 3: Şarjdayken Etiket Kaybı Çıkış Sayılmıyor
+- **Değişen Düğümler:** `rust:arbiter`, `rust:core_tests`
+- **Özet:** Robot şarjdayken (`CHG=1`) kamera etiketi kısa süre kaybedince hakem robotu istasyondan çıkmış sayıyor, 3.3'ü yanlışlıkla KALDI yapıyordu. Süre sınırları aynı; geç sönme ve dock içi erken kesilme hâlâ yakalanır. Android `librobot_core.so` yenilendi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS), `cargo test` 20/20, `flutter test` 29/29.
+
+## [2026-12-23] Görev 3 Hazırlık Kontrolü
+- **Değişen Düğümler:** `dart:models/mission_type`, `dart:view/test_monitor_screen`
+- **Özet:** Gerçek robotta Görev 3, kamera kapalıyken veya dock kaydı yokken başlamaz ve eksik adımı söyler; dock yalnız robot şarjdayken (`CHG=1`) kaydedilir. Önceden yanlış "şarj erken kesildi" / KALDI kararı çıkabiliyordu. Hakem kuralları değişmedi.
+- **Doğrulama:** `py memory_graph/graph_tool.py --verify` (PASS), `flutter test` 29/29.
+
 ## [2026-12-23] Yön, Dock ve Yatay Telefon Düzeltmeleri
 - **Değişen Düğümler:** `rust:vision`, `rust:ffi`, `rust:simulation`, `dart:svc/aruco_camera_tracker`, `dart:widget/live_camera_panel`, `rust:core_tests`, `test:widget`
 - **Özet:** Kamera 90° dönüşleri görüyor; orijin sıfırlanınca dock kaymıyor; telemetri yaw işareti firmware ile eşlendi (pozitif = SOL), Görev 2'de 4/4 komut doğrulanıyor; yatay tutuşta çerçeve ve önizleme düzeltildi. Android `librobot_core.so` yenilendi.

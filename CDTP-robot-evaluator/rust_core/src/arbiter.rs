@@ -95,6 +95,8 @@ pub struct MissionArbiter {
     g2_command_start_y: f64,
     g2_command_start_yaw: f64,
     g2_last_seen_telemetry_cmd: Option<String>,
+    g2_saw_telemetry: bool,
+    g2_stale_cmd: bool, // Etiket testten önceki komuttan kalma
     g2_command_source: String,
     g2_verified_commands: HashSet<String>, // CMD_FORWARD, CMD_BACKWARD, CMD_LEFT, CMD_RIGHT (+ opsiyonel CMD_STOP)
     g2_last_motion_start_ms: Option<i64>,
@@ -176,6 +178,8 @@ impl MissionArbiter {
             g2_command_start_y: 0.0,
             g2_command_start_yaw: 0.0,
             g2_last_seen_telemetry_cmd: None,
+            g2_saw_telemetry: false,
+            g2_stale_cmd: false,
             g2_command_source: "-".into(),
             g2_verified_commands: HashSet::new(),
             g2_last_motion_start_ms: None,
@@ -326,6 +330,8 @@ impl MissionArbiter {
         self.g2_balanced_stop_passed = false;
         self.g2_wrong_direction_seen = false;
         self.g2_last_seen_telemetry_cmd = None;
+        self.g2_saw_telemetry = false;
+        self.g2_stale_cmd = false;
         self.g2_command_source = "-".into();
         self.g2_verified_commands.clear();
         self.g2_last_motion_start_ms = None;
@@ -755,10 +761,26 @@ impl MissionArbiter {
         recv_ms: i64,
     ) {
         let mut just_registered_from_telemetry = false;
+        let first_telemetry = !std::mem::replace(&mut self.g2_saw_telemetry, true);
         if let Some(raw_cmd) = t.last_command.as_deref() {
             let cmd = Self::normalize_g2_command(raw_cmd);
             let is_change = self.g2_last_seen_telemetry_cmd.as_deref() != Some(cmd.as_str());
-            if is_change {
+            // Firmware son komut etiketini saklar: ilk karede duran robotun etiketi testten önceye
+            // aittir. Aynı komut tekrar gelince etiket değişmez, robotun harekete geçmesinden anlaşılır.
+            let repeated = self.g2_stale_cmd
+                && !is_change
+                && matches!(
+                    (cmd.as_str(), t.robot_state),
+                    ("CMD_FORWARD", RobotState::MovingForward)
+                        | ("CMD_BACKWARD", RobotState::MovingBackward)
+                        | ("CMD_LEFT", RobotState::TurningLeft)
+                        | ("CMD_RIGHT", RobotState::TurningRight)
+                );
+            if first_telemetry && self.g2_pending_command.is_none() && !t.robot_state.is_moving() {
+                self.g2_last_seen_telemetry_cmd = Some(cmd);
+                self.g2_stale_cmd = true;
+            } else if is_change || repeated {
+                self.g2_stale_cmd = false;
                 self.g2_last_seen_telemetry_cmd = Some(cmd.clone());
                 let same_app_cmd = self.g2_command_source == "Uygulama"
                     && self.g2_pending_command.as_deref() == Some(cmd.as_str());
@@ -948,11 +970,14 @@ impl MissionArbiter {
         pose: Option<&VisionPoseEstimate>,
         now_ms: i64,
     ) {
-        let in_dock = pose
-            .map(|p| p.in_docking_cone)
-            .unwrap_or(t.distance_traveled_m <= 0.30);
         let hw_charging = t.is_charging && t.hardware_chg_pin == 1;
         let prev_in_dock = self.g3_prev_in_dock;
+        let in_dock = match pose {
+            // CHG=1 fiziksel temastır: şarjdayken etiketin kısa kaybı istasyondan çıkış değildir
+            Some(p) if !p.is_marker_detected && hw_charging => prev_in_dock != Some(false),
+            Some(p) => p.in_docking_cone,
+            None => t.distance_traveled_m <= 0.30,
+        };
 
         // Başlangıç kenar durumu: robot teste başlarken zaten dock içinde ve şarjda ise
         if prev_in_dock.is_none() && in_dock && hw_charging {

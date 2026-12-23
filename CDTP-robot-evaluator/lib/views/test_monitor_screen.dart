@@ -201,6 +201,15 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
           ));
         },
         onCalibrateDock: () {
+          // Yanlış yerde kaydedilen dock "şarj erken kesildi" hatası üretir; CHG pini konumu doğrular
+          if (_connectionService.currentMode != ConnectionMode.mockSimulation &&
+              _telemetry.hardwareChgPin != 1) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Robot şarjda değil. Önce istasyona oturtun, şarj başlayınca kaydedin.'),
+              backgroundColor: AppTheme.failRed,
+            ));
+            return;
+          }
           final ok = _visionService.calibrateDockAtCurrentPosition();
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(ok ? 'Dock konumu kaydedildi (r <= 30 cm).' : 'İşaretçi görünmüyor.'),
@@ -351,11 +360,37 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
     }
   }
 
+  /// Tekerlek sayacı robotun istasyona göre yerini bilemez; Görev 3 kamerasız yanlış KALDI verir.
+  Future<void> _showMissionNotReady(String message) {
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Görev için hazırlık eksik'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Tamam'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _toggleTest() async {
     if (!_isTestRunning) {
       // KURAL: Robota bağlı değilsek deney KESİNLİKLE başlamaz!
       if (!_connectionService.isRobotConnected) {
         await _showNotConnectedAlert();
+        return;
+      }
+      final missing = _currentMission.missingPreparation(
+        isSimulation: _connectionService.currentMode == ConnectionMode.mockSimulation,
+        cameraRunning: _cameraTracker.isRunning,
+        dockCalibrated: _visionService.isDockCalibrated,
+      );
+      if (missing != null) {
+        await _showMissionNotReady(missing);
         return;
       }
 
@@ -718,7 +753,19 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
   }
 
   Widget _buildMissionArbiterCard() {
-    final progress = _liveProgress ?? _arbiterService.currentProgress;
+    final latest = _liveProgress ?? _arbiterService.currentProgress;
+    // Hakem motoru son görevin ilerlemesini tutar; bu ekranda test başlamadan gösterilmez
+    final startedHere = _isTestRunning || _lastTestResult != null;
+    final progress = startedHere && latest.mission == _currentMission
+        ? latest
+        : MissionLiveProgress(
+            mission: _currentMission,
+            isEvaluating: false,
+            elapsedSeconds: 0.0,
+            currentStepTitle: 'Hazır',
+            statusDetail: 'Başlamak için "HAKEM TESTİNİ BAŞLAT"a basın.',
+            checklistItems: _currentMission.checklistPreview,
+          );
 
     return Container(
       width: double.infinity,

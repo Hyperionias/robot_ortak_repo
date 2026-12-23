@@ -261,4 +261,23 @@ void main() {
       expect(back.isPassed, isTrue);
     });
   });
+
+  group('Görev 3 hazırlık kontrolü', () {
+    String? check(MissionType m, {bool sim = false, bool cam = false, bool dock = false}) =>
+        m.missingPreparation(isSimulation: sim, cameraRunning: cam, dockCalibrated: dock);
+
+    test('gerçek robotta kamera ve dock kaydı olmadan başlamaz', () {
+      expect(check(MissionType.autoDockingCharge), contains('KAMERAYI'));
+      expect(check(MissionType.autoDockingCharge, dock: true), contains('KAMERAYI'));
+      expect(check(MissionType.autoDockingCharge, cam: true), contains('Dock = burası'));
+      expect(check(MissionType.autoDockingCharge, cam: true, dock: true), isNull);
+    });
+
+    test('simülasyon modunu ve diğer görevleri engellemez', () {
+      expect(check(MissionType.autoDockingCharge, sim: true), isNull);
+      for (final m in MissionType.values.where((m) => m != MissionType.autoDockingCharge)) {
+        expect(check(m), isNull);
+      }
+    });
+  });
 }

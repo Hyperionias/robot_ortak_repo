@@ -133,7 +133,7 @@
       "path": "lib/models/mission_type.dart",
       "summary": "Şartnamedeki 4 temel görevin kod, süre ve mesafe meta verileri",
       "symbols": ["MissionType"],
-      "invariants": ["Kodlar: GÖREV_1, GÖREV_2, GÖREV_3, GÖREV_4"],
+      "invariants": ["Kodlar: GÖREV_1, GÖREV_2, GÖREV_3, GÖREV_4", "missingPreparation: gerçek robotta GÖREV_3 kamera ve dock kaydı olmadan başlamaz", "checklistPreview metinleri Rust build_progress ile aynı olmalı"],
       "status": "active"
     },
     {
@@ -320,7 +320,7 @@
       "path": "lib/views/test_monitor_screen.dart",
       "summary": "Canlı test izleme, kamera paneli, pitch grafiği, hakem kontrolü ve G2 komut çubuğu ekranı",
       "symbols": ["TestMonitorScreen", "_TestMonitorScreenState"],
-      "invariants": ["Robota bağlı değilken test başlatılamaz", "Canlı modda Görev 2 manuel komut butonları gizlenir", "dispose() içinde kamera ve aktif görev mutlaka durdurulur"],
+      "invariants": ["Robota bağlı değilken test başlatılamaz", "Canlı modda dock yalnız CHG=1 iken kaydedilir", "Canlı modda Görev 2 manuel komut butonları gizlenir", "dispose() içinde kamera ve aktif görev mutlaka durdurulur"],
       "status": "active"
     },
     {

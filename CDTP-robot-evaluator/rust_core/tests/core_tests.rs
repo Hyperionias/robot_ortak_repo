@@ -974,3 +974,119 @@ fn test_19_telemetry_yaw_positive_is_left_and_odometry_follows_track() {
     // Robot arkasını dönmüşken de tekerlek yolu artıyorsa ileri gidiyordur
     assert_eq!(step(7000, 180.0, 0.3), MotionClassification::MovingForward);
 }
+
+#[test]
+fn test_20_g3_marker_loss_while_charging_is_not_undocking() {
+    let run = |lost_ticks: &[i64], really_leaves: bool, off_at: i64| {
+        let mut arbiter = MissionArbiter::new();
+        arbiter.start_mission(MissionType::AutoDockingCharge, false);
+        let mut tracker = AprilTagVisionTracker::new();
+        tracker.process_marker_detection(true, 0, marker_corners(120.0, 240.0, 80.0, 0.0), 640.0, 480.0, Some(500));
+        assert!(tracker.calibrate_dock_at_current_position());
+        for sec in 1..=16_i64 {
+            let ms = sec * 1000;
+            let docked = (3..=8).contains(&sec) || sec >= 12 || !really_leaves && sec > 8;
+            let charging = (4..off_at).contains(&sec) || sec >= 13;
+            let x = if docked { 120.0 } else { 500.0 };
+            let seen = !lost_ticks.contains(&sec);
+            let corners = if seen { marker_corners(x, 240.0, 80.0, 0.0) } else { vec![] };
+            let pose = tracker.process_marker_detection(seen, 0, corners, 640.0, 480.0, Some(ms));
+            arbiter.on_vision_pose(&pose, Some(ms));
+            let mut t = tel(ms, 0.1, if charging { RobotState::Charging } else { RobotState::Balancing }, 0.0);
+            t.is_charging = charging;
+            t.hardware_chg_pin = i32::from(charging) as _;
+            arbiter.evaluate_tick(&t, Some(&pose), 1.0, Some(ms));
+        }
+        arbiter.stop_mission()
+    };
+    // Etiket hiç kaybolmadan
+    let clean = run(&[], true, 9);
+    assert!(clean.is_passed, "{}", clean.summary_notes);
+    // Şarjdayken kısa kayıp istasyondan çıkış sayılmaz
+    let lost = run(&[5], true, 9);
+    assert!(lost.is_passed, "{}", lost.summary_notes);
+    // Çekilirken el etiketi kapatırsa ölçüm bozulmaz
+    let hand = run(&[8, 9, 10], true, 9);
+    assert!(hand.is_passed, "{}", hand.summary_notes);
+    // Gerçek hatalar hâlâ yakalanır: geç sönme ve dock içinde erken kesilme
+    assert!(!run(&[], true, 12).is_passed);
+    let drop = run(&[5], false, 8);
+    assert!(!drop.is_passed);
+    assert!(drop.summary_notes.contains("erken kesilme"), "{}", drop.summary_notes);
+}
+
+/// Telefon + simülatör kaydı: (gönderim ms, durum, komut, mesafe, yaw). Gelişler Wi-Fi gecikmesiyle kayar.
+fn replay_g2(stale_cmd: &str, delay_ms: impl Fn(usize) -> i64) -> TestResult {
+    use RobotState::{Balancing as B, MovingBackward as MB, MovingForward as MF, TurningLeft as TL, TurningRight as TR};
+    let log: &[(i64, RobotState, &str, f64, f64)] = &[
+        (1000, B, "", 0.0, 0.0), (2000, B, "", 0.0, 0.0),
+        (2500, MF, "CMD_FORWARD", 0.0, 0.0), (3000, MF, "CMD_FORWARD", 0.0, 0.0),
+        (4000, MF, "CMD_FORWARD", 0.203, 0.0), (4900, B, "CMD_FORWARD", 0.496, 0.0),
+        (5150, B, "CMD_FORWARD", 0.496, 0.0), (6000, B, "CMD_FORWARD", 0.5, 0.0),
+        (7000, B, "CMD_STOP", 0.5, 0.0), (8000, B, "CMD_STOP", 0.5, 0.0),
+        (8300, MB, "CMD_BACKWARD", 0.5, 0.0), (9000, MB, "CMD_BACKWARD", 0.468, 0.0),
+        (10000, MB, "CMD_BACKWARD", 0.087, 0.0), (10400, B, "CMD_BACKWARD", 0.004, 0.0),
+        (11000, B, "CMD_BACKWARD", 0.0, 0.0), (12000, B, "CMD_BACKWARD", 0.0, 0.0),
+        (13000, B, "CMD_STOP", 0.0, 0.0),
+        (14000, TL, "CMD_LEFT", 0.0, 0.0), (14300, TL, "CMD_LEFT", 0.0, 0.0),
+        (15000, TL, "CMD_LEFT", 0.0, 60.54), (15600, B, "CMD_LEFT", 0.0, 88.53),
+        (16000, B, "CMD_LEFT", 0.0, 89.98), (17000, B, "CMD_LEFT", 0.0, 90.0),
+        (18000, B, "CMD_STOP", 0.0, 90.0), (19000, B, "CMD_STOP", 0.0, 90.0),
+        (19400, TR, "CMD_RIGHT", 0.0, 90.0), (20000, TR, "CMD_RIGHT", 0.0, 77.95),
+        (20900, B, "CMD_RIGHT", 0.0, 1.47), (21150, B, "CMD_RIGHT", 0.0, 1.41),
+        (22000, B, "CMD_RIGHT", 0.0, 0.0), (23000, B, "CMD_RIGHT", 0.0, 0.0),
+        (24000, B, "CMD_STOP", 0.0, 0.0), (25000, B, "CMD_STOP", 0.0, 0.0),
+    ];
+    let mut tracker = AprilTagVisionTracker::new();
+    tracker.odometry_along_track = true;
+    let mut arbiter = MissionArbiter::new();
+    arbiter.start_mission(MissionType::WearableControl, false);
+    let mut arrival = 0;
+    for (i, &(sent, state, cmd, dist, yaw)) in log.iter().enumerate() {
+        arrival = (sent + delay_ms(i)).max(arrival + 1);
+        // Testten önce sürülmüş robot: ilk kare eski konumda, etiket eski komutta
+        let stale = cmd.is_empty() && !stale_cmd.is_empty();
+        let mut t = tel(arrival, 0.0, state, if stale && i == 0 { 0.5 } else { dist });
+        let cmd = if stale { stale_cmd } else { cmd };
+        t.packet_id = i as i64;
+        t.yaw_deg = yaw;
+        t.last_command = (!cmd.is_empty()).then(|| cmd.to_string());
+        let pose = tracker.sync_with_telemetry(&t, 0.0);
+        arbiter.evaluate_tick(&t, Some(&pose), 1.0, None);
+    }
+    arbiter.stop_mission()
+}
+
+#[test]
+fn test_21_g2_survives_bursty_wifi_arrivals() {
+    assert!(replay_g2("", |_| 0).is_passed);
+    let mut failed = vec![];
+    for i in 0..33 {
+        for d in [100, 300, 600, 900] {
+            let r = replay_g2("", |k| if k == i { d } else { 20 });
+            if !r.is_passed {
+                failed.push(format!("paket {i} +{d} ms: {}", r.summary_notes));
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+#[test]
+fn test_22_g2_ignores_command_label_left_from_before_the_test() {
+    for cmd in ["CMD_FORWARD", "CMD_BACKWARD", "CMD_LEFT", "CMD_RIGHT", "CMD_STOP", "CMD_START_AUTODOCK"] {
+        let r = replay_g2(cmd, |_| 0);
+        assert!(r.is_passed, "{cmd}: {}", r.summary_notes);
+    }
+    // Eski etiket + elle taşınan robot, hiç komut verilmeden doğrulanmış sayılmaz
+    let mut arbiter = MissionArbiter::new();
+    arbiter.start_mission(MissionType::WearableControl, false);
+    for (ms, dist) in [(1000, 0.0), (2000, 0.0), (3000, 0.5), (4000, 0.5), (5000, 0.5)] {
+        let mut t = tel(ms, 0.0, RobotState::Balancing, dist);
+        t.last_command = Some("CMD_FORWARD".into());
+        t.command_latency_ms = Some(200);
+        arbiter.evaluate_tick(&t, None, 1.0, Some(ms));
+    }
+    let r = arbiter.stop_mission();
+    assert!(r.summary_notes.contains("0/4"), "{}", r.summary_notes);
+}

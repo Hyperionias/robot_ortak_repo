@@ -33,7 +33,7 @@ flowchart LR
 | `dart:core/app_exceptions` | `lib/core/app_exceptions.dart` | `AppException`, `ConnectionTimeoutException`, ... | `TIMEOUT_2000MS`, `CORRUPTED_PACKET`, `RULE_VIOLATION` |
 | `dart:core/app_theme` | `lib/core/app_theme.dart` | `AppTheme` | Koyu Material 3 (`#1E202B`, `#00ADB5`, `#2EC4B6`, `#E71D36`) |
 | `dart:view/home_screen` | `lib/views/home_screen.dart` | `HomeScreen` | Alt navigasyon: 0=Hakem & Robot, 1=Simülasyon, 2=Raporlar |
-| `dart:view/test_monitor_screen` | `lib/views/test_monitor_screen.dart` | `TestMonitorScreen` | Bağlı değilken test yasak; canlıda G2 manuel butonları gizli; `dispose()` kamera+hakemi durdurur |
+| `dart:view/test_monitor_screen` | `lib/views/test_monitor_screen.dart` | `TestMonitorScreen` | Bağlı değilken test yasak; test başlayana kadar açılan görevin `checklistPreview` listesi gösterilir; canlıda G3 kamera + dock kaydı ister, dock yalnız `CHG=1` iken kaydedilir; canlıda G2 manuel butonları gizli; `dispose()` kamera+hakemi durdurur |
 | `dart:view/robot_simulation_screen` | `lib/views/robot_simulation_screen.dart` | `RobotSimulationScreen` | W-A-S-D klavye + dokunmatik kontrol; sanal köprü bağlıysa çıkışta motor durdurulmaz |
 | `dart:view/report_screen` | `lib/views/report_screen.dart` | `ReportScreen` | Gerçek/Simülasyon izole sekmesi; bozuk dosya uyarısı; `.pdf + .signed.json` paylaşım |
 | `dart:widget/battery_indicator` | `lib/widgets/battery_indicator_widget.dart` | `BatteryIndicatorWidget` | Pil %, Volt (V) ve donanımsal `CHG` durumu |

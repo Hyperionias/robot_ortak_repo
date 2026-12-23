@@ -22,8 +22,8 @@ flowchart LR
 | Görev | Kod | Başarı (PASS) Kriterleri (Her Biri 5 Puan) | Denetim Düzeltmesi |
 |---|---|---|---|
 | **Görev 1** | `GÖREV_1` | 1.1 Kesintisiz `>= 30.0 s` statik denge (`\|pitch\| < 15°`); 1.2 İleri `0.8–1.2 m` + `>= 3.0 s` durma; 1.3 Başlangıca geri dönüş (`<= 0.35 m` / ters vektör `>= 0.8 m`) + `>= 3.0 s` durma; 1.4 `+10°` ve `-10°` iki yönlü darbeden `<= 10.0 s` toparlanma | #6: Hareket olursa 1.1 sayacı sıfırlanır; 1.3 yalnız skaler mesafe değil geri dönüş projeksiyonu ister |
-| **Görev 2** | `GÖREV_2` | 4 hareket komutu (`CMD_FORWARD`, `CMD_BACKWARD`, `CMD_LEFT`, `CMD_RIGHT`) + duruş; her biri için `<= 2.0 s` fiziksel tepki, doğru işaret yönü, `0.4–0.7 m` adım / `90° ± 20°` dönüş | #5: Canlı modda manuel komut barı UI'da gizli; tek komutla geçme engellendi |
-| **Görev 3** | `GÖREV_3` | Dock (`r <= 0.30 m` & `\|açı\| <= 45°`) girişinde `<= 5.0 s` `CHG=1`; çekilince `<= 2.0 s` `CHG=0`; tekrar konunca `<= 5.0 s` `CHG=1` | #7: `CHG=0` ve `!inDock` olay sırası bağımsız eşleştirme |
+| **Görev 2** | `GÖREV_2` | 4 hareket komutu (`CMD_FORWARD`, `CMD_BACKWARD`, `CMD_LEFT`, `CMD_RIGHT`) + duruş; her biri için `<= 2.0 s` fiziksel tepki, doğru işaret yönü, `0.4–0.7 m` adım / `90° ± 20°` dönüş | #5: Canlı modda manuel komut barı UI'da gizli; tek komutla geçme engellendi; testten önceki `last_command` etiketi yok sayılır |
+| **Görev 3** | `GÖREV_3` | Dock (`r <= 0.30 m` & `\|açı\| <= 45°`) girişinde `<= 5.0 s` `CHG=1`; çekilince `<= 2.0 s` `CHG=0`; tekrar konunca `<= 5.0 s` `CHG=1`; canlıda kamera + dock kaydı şart (`missingPreparation`); `CHG=1` iken etiket kaybı çıkış sayılmaz | #7: `CHG=0` ve `!inDock` olay sırası bağımsız eşleştirme |
 | **Görev 4** | `GÖREV_4` | 4 bağımsız deneme (`4 × 5 = 20` puan): 5 sn bekleme → `0.8–1.2 m` ilerleme → dock & şarj; her durdurma = 1 deneme, 4 sonrası seri sıfırlanır | #8: `0.8–1.2 m` bandına girince adım geçer; yalnız `> 1.5 m` aşırı taşmada kalıcı fail |
 
 ---
