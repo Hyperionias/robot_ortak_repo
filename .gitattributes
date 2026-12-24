@@ -1,0 +1,4 @@
+# Eldiven ekibinin teslim ettigi kaynaklar bayt bayt korunur (satir sonu cevrilmez).
+cdtp_eldiven/Eldiven/**       -text
+cdtp_eldiven/Alici/**         -text
+cdtp_eldiven/ENTEGRASYON.txt  -text

@@ -68,7 +68,7 @@ struct RobotCommand {
     float     durationSec;
     float     speedLimitMps;
     uint32_t  receivedMs;
-    bool      isFailsafe;   // Eldiven baglantisi koptugu icin uretilen DUR
+    bool      isFailsafe;   // Eldiven kopunca / olcumu gecersizken uretilen DUR
 };
 
 struct TelemetrySnapshot {
@@ -85,6 +85,6 @@ struct TelemetrySnapshot {
     int       hardwareChgPin;
     char      lastCommand[24];
     int32_t   commandLatencyMs;
-    bool      gloveConnected;   // Yalniz USB seri satirinda
+    bool      gloveConnected;   // Paket geliyor, IMU ve kalibrasyon gecerli (yalniz USB seri)
     bool      urgent;
 };

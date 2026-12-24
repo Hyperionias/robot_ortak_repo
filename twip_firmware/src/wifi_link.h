@@ -21,7 +21,7 @@ private:
     static void taskEntry(void* param);
     void taskLoop();
     void processIncomingLine(const char* line);
-    void pollGloveMailbox();
+    void pollGlove();
     void pollServerClient();
     void handleClientData(uint8_t* buf, size_t len);
     bool performWsHandshake(const char* req, size_t len);

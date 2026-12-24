@@ -1,5 +1,6 @@
 #include "wifi_link.h"
 #include "config.h"
+#include "glove_receiver.h"
 
 #include <WiFi.h>
 #include <WiFiServer.h>
@@ -24,13 +25,6 @@ struct ReplyMsg {
     bool accepted;
 };
 
-struct GlovePacket {
-    char     komut[8];
-    float    aci[3];
-    uint8_t  aktif;
-    uint32_t sayac;
-};
-
 constexpr size_t CMD_QUEUE_LEN   = 8;
 constexpr size_t REPLY_QUEUE_LEN = 8;
 constexpr size_t TELEM_QUEUE_LEN = 1; // xQueueOverwrite ile her zaman en guncel kare
@@ -42,9 +36,7 @@ QueueHandle_t s_replyQueue = nullptr;
 QueueHandle_t s_telemQueue = nullptr;
 
 portMUX_TYPE  s_gloveMux   = portMUX_INITIALIZER_UNLOCKED;
-GlovePacket   s_gloveLatest = {};
-volatile bool s_gloveHasNew = false;
-volatile uint32_t s_gloveLastRxMs = 0;
+GloveReceiver s_gloveRx;
 
 WiFiServer    s_server(WifiConfig::SERVER_PORT);
 WiFiClient    s_client;
@@ -57,23 +49,15 @@ volatile bool s_clientConnectedFlag = false;
 volatile bool s_gloveActiveFlag     = false;
 
 int64_t       s_packetCounter = 0;
-char          s_prevGloveCmd[8] = "DUR";
-bool          s_gloveFailsafeSent = true;
-
-bool gloveMacAllowed(const uint8_t* mac) {
-    static const uint8_t kAny[6] = {0, 0, 0, 0, 0, 0};
-    if (memcmp(GloveConfig::MAC, kAny, 6) == 0) return true;
-    return mac && memcmp(mac, GloveConfig::MAC, 6) == 0;
-}
+uint8_t       s_prevGloveCmd = GLOVE_DUR;
 
 void onEspNowData(const uint8_t* mac, const uint8_t* data, int len) {
-    if (!data || len != (int)sizeof(GlovePacket) || !gloveMacAllowed(mac)) return;
-    portENTER_CRITICAL_ISR(&s_gloveMux);
-    memcpy(&s_gloveLatest, data, sizeof(GlovePacket));
-    s_gloveLatest.komut[sizeof(s_gloveLatest.komut) - 1] = '\0';
-    s_gloveHasNew = true;
-    s_gloveLastRxMs = millis();
-    portEXIT_CRITICAL_ISR(&s_gloveMux);
+    if (!mac || memcmp(mac, GloveConfig::GLOVE_MAC, 6) != 0) return;
+    GlovePacket p;
+    if (!GloveReceiver::decode(data, len, p)) return;
+    portENTER_CRITICAL(&s_gloveMux);
+    s_gloveRx.accept(p, millis());
+    portEXIT_CRITICAL(&s_gloveMux);
 }
 
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
@@ -140,14 +124,14 @@ CmdType mapCommandName(const char* name) {
     return CmdType::NONE;
 }
 
-CmdType mapGloveKeyword(const char* k) {
-    if (!k || !k[0]) return CmdType::NONE;
-    if (strcmp(k, "ILERI") == 0) return CmdType::FORWARD;
-    if (strcmp(k, "GERI") == 0)  return CmdType::BACKWARD;
-    if (strcmp(k, "SOL") == 0 || strcmp(k, "SOLA") == 0) return CmdType::LEFT;
-    if (strcmp(k, "SAG") == 0 || strcmp(k, "SAGA") == 0) return CmdType::RIGHT;
-    if (strcmp(k, "DUR") == 0)   return CmdType::STOP;
-    return CmdType::NONE;
+CmdType mapGloveCommand(uint8_t k) {
+    switch (k) {
+        case GLOVE_ILERI: return CmdType::FORWARD;
+        case GLOVE_GERI:  return CmdType::BACKWARD;
+        case GLOVE_SOL:   return CmdType::LEFT;
+        case GLOVE_SAG:   return CmdType::RIGHT;
+        default:          return CmdType::STOP;
+    }
 }
 
 const char* headerFindCaseInsensitive(const char* haystack, const char* needle) {
@@ -195,7 +179,17 @@ void WifiLink::begin() {
         s_telemQueue = xQueueCreate(TELEM_QUEUE_LEN, sizeof(TelemetrySnapshot));
     }
 
+    // Eldiven yalniz bu adrese tekil paket yollar. Robot, eski alici kartin adresini
+    // ustlenir; boylece eldiven kodu degismez. esp_wifi_set_mac arayuz dururken
+    // cagrilmali; esp_base_mac_addr_set kullanilmaz, cunku Arduino cekirdegi Wi-Fi
+    // acilirken fabrika adresini geri yazar.
+    WiFi.mode(WIFI_STA);
+    esp_wifi_stop();
+    esp_wifi_set_mac(WIFI_IF_STA, GloveConfig::ROBOT_STA_MAC);
+    esp_wifi_start();
+
     WiFi.mode(WIFI_AP_STA);
+    WiFi.setSleep(false);
     WiFi.disconnect(false, false);
 
     IPAddress apIp(192, 168, 4, 1);
@@ -204,9 +198,14 @@ void WifiLink::begin() {
     WiFi.softAP(WifiConfig::AP_SSID, WifiConfig::AP_PASS, WifiConfig::AP_CHANNEL, 0, 4);
     esp_wifi_set_channel(WifiConfig::AP_CHANNEL, WIFI_SECOND_CHAN_NONE);
 
-    if (esp_now_init() == ESP_OK) {
-        esp_now_register_recv_cb(espNowRecvCb);
-    }
+    uint8_t staMac[6] = {};
+    const bool macOk = esp_wifi_get_mac(WIFI_IF_STA, staMac) == ESP_OK &&
+                       memcmp(staMac, GloveConfig::ROBOT_STA_MAC, 6) == 0;
+    const bool nowOk = esp_now_init() == ESP_OK &&
+                       esp_now_register_recv_cb(espNowRecvCb) == ESP_OK;
+    Serial.printf("ELDIVEN ALICI: %s | STA MAC %02X:%02X:%02X:%02X:%02X:%02X\n",
+                  !macOk ? "HATA (MAC ayarlanamadi)" : (!nowOk ? "HATA (ESP-NOW)" : "hazir"),
+                  staMac[0], staMac[1], staMac[2], staMac[3], staMac[4], staMac[5]);
 
     s_server.begin();
     s_server.setNoDelay(true);
@@ -220,6 +219,8 @@ void WifiLink::begin() {
 
 bool WifiLink::popCommand(RobotCommand& outCmd) {
     if (!s_cmdQueue) return false;
+    // Kontrol dongusunden cagrilir: yavas bir telefon baglantisi DUR'u geciktiremez.
+    pollGlove();
     return xQueueReceive(s_cmdQueue, &outCmd, 0) == pdTRUE;
 }
 
@@ -250,7 +251,6 @@ void WifiLink::taskEntry(void* param) {
 
 void WifiLink::taskLoop() {
     for (;;) {
-        pollGloveMailbox();
         pollServerClient();
 
         ReplyMsg reply = {};
@@ -267,58 +267,23 @@ void WifiLink::taskLoop() {
     }
 }
 
-void WifiLink::pollGloveMailbox() {
-    GlovePacket pkt = {};
-    bool hasNew = false;
-    uint32_t lastRxMs = 0;
-
+void WifiLink::pollGlove() {
     portENTER_CRITICAL(&s_gloveMux);
-    hasNew = s_gloveHasNew;
-    if (hasNew) {
-        pkt = s_gloveLatest;
-        s_gloveHasNew = false;
-    }
-    lastRxMs = s_gloveLastRxMs;
+    const GloveReceiver::Mailbox box = s_gloveRx.mailbox();
     portEXIT_CRITICAL(&s_gloveMux);
 
-    uint32_t now = millis();
-    if (hasNew) {
-        s_gloveActiveFlag = (pkt.aktif != 0);
-        s_gloveFailsafeSent = false;
+    const uint32_t now = millis();
+    const GloveDecision d = s_gloveRx.update(box, now);
+    s_gloveActiveFlag = d.valid;
+    if (d.komut == s_prevGloveCmd) return;
 
-        // "YOK" = bos el: yalniz baglanti canli sayilir, suren hareket kesilmez.
-        const bool idleHand = strcmp(pkt.komut, "YOK") == 0;
-        const char* effectiveCmd = (pkt.aktif != 0 || idleHand) ? pkt.komut : "DUR";
-        if (strcmp(effectiveCmd, s_prevGloveCmd) != 0) {
-            strncpy(s_prevGloveCmd, effectiveCmd, sizeof(s_prevGloveCmd) - 1);
-            s_prevGloveCmd[sizeof(s_prevGloveCmd) - 1] = '\0';
-
-            CmdType ctype = mapGloveKeyword(effectiveCmd);
-            if (ctype != CmdType::NONE && s_cmdQueue) {
-                RobotCommand cmd = {};
-                cmd.type = ctype;
-                cmd.source = CmdSource::GLOVE_ESPNOW;
-                cmd.receivedMs = now;
-                xQueueSend(s_cmdQueue, &cmd, 0);
-            }
-        }
-    } else if (lastRxMs > 0 && (now - lastRxMs) > Timing::GLOVE_TIMEOUT_MS) {
-        s_gloveActiveFlag = false;
-        if (!s_gloveFailsafeSent) {
-            s_gloveFailsafeSent = true;
-            if (strcmp(s_prevGloveCmd, "DUR") != 0) {
-                strncpy(s_prevGloveCmd, "DUR", sizeof(s_prevGloveCmd) - 1);
-                if (s_cmdQueue) {
-                    RobotCommand cmd = {};
-                    cmd.type = CmdType::STOP;
-                    cmd.isFailsafe = true;
-                    cmd.source = CmdSource::GLOVE_ESPNOW;
-                    cmd.receivedMs = now;
-                    xQueueSend(s_cmdQueue, &cmd, 0);
-                }
-            }
-        }
-    }
+    // Yalniz karar degisince komut uretilir: jest basina bir hareket, jest bitince DUR.
+    RobotCommand cmd = {};
+    cmd.type       = mapGloveCommand(d.komut);
+    cmd.source     = CmdSource::GLOVE_ESPNOW;
+    cmd.isFailsafe = !d.valid;
+    cmd.receivedMs = now;
+    if (xQueueSend(s_cmdQueue, &cmd, 0) == pdTRUE) s_prevGloveCmd = d.komut;
 }
 
 void WifiLink::pollServerClient() {

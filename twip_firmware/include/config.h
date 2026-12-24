@@ -42,7 +42,6 @@ namespace Timing {
     constexpr uint32_t TELEM_MS           = 1000;     // 1 Hz telemetri
     constexpr uint32_t TELEMETRY_MS       = TELEM_MS; // Uyumlu takma ad
     constexpr uint32_t TELEM_EVENT_MIN_MS = 250;      // Olay tabanli hizli telemetri alt siniri
-    constexpr uint32_t GLOVE_TIMEOUT_MS   = 300;      // Eldiven ESP-NOW failsafe suresi
     constexpr uint8_t  CHG_DEBOUNCE_TICKS = 10;       // CHG 50 ms ayni kalmadan durum degismez (motor PWM gurultusu)
 }
 
@@ -103,8 +102,11 @@ namespace LQRGains {
 }
 
 namespace GloveConfig {
-    // Yalniz bu MAC'ten gelen eldiven paketi kabul edilir. Tum baytlar 0 = filtre kapali.
-    constexpr uint8_t MAC[6] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+    // cdtp_eldiven/Eldiven/Ortak.h ile ayni olmali: VERICI ve ALICI.
+    // ROBOT_STA_MAC eski (bos) alici ESP'nin adresidir; robot acilista bu adresi alir.
+    // O kart artik CALISTIRILMAMALI, yoksa ayni adresli iki cihaz olur.
+    constexpr uint8_t GLOVE_MAC[6]     = { 0x84, 0xC7, 0xBB, 0xFC, 0xA3, 0x78 };
+    constexpr uint8_t ROBOT_STA_MAC[6] = { 0x48, 0xF6, 0xEE, 0x11, 0x5B, 0xF0 };
 }
 
 namespace WifiConfig {

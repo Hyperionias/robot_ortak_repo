@@ -1,0 +1,105 @@
+﻿YTÜ · ÇDTP Grup 27
+Eldiven ve alıcı | Robot yazılımına entegrasyon
+14 Aralık 2026
+
+NEREDE BAĞLANIYORUZ?
+
+Robot yazılımında son yönü Alici/Alici.ino içindeki hedefKomut değişkeninden
+alın. loop() içinde “hedefKomut=karar.komut;” satırının hemen ardından
+okuyun. Eldivenden gelen p.komut yalnızca 30° kararını içerir. 50° önceliği
+alıcıda eklenir. Örneğin işaret 55° ve bilek aşağı 65° ise sonuç SOL olur.
+
+  Değer   Sabit    Robotun hareket hedefi
+    0     DUR      İleri hız ve dönüş hızı sıfır, denge döngüsü çalışır
+    1     ILERI    İleri hareket
+    2     GERI     Geri hareket
+    3     SOL      Sola dönüş
+    4     SAG      Sağa dönüş
+
+Bu kaynaklar yönü üretir. Motor sürücüsü, hız değerleri ve denge denetimi
+robot yazılımına aittir. Komut numarasını hız veya PWM değeri olarak kullanmayın.
+
+AYNI ESP32 ÜZERİNDE ENTEGRASYON
+
+• Alıcının setup() ve loop() gövdelerini robotun tek setup() ve loop()
+  akışına alın. İki .ino dosyasını aynı klasöre kopyalamak, bu fonksiyonları
+  iki kez tanımlar. Eldiven kodu kendi kartında ayrı kalır.
+• Komutu her çevrimde güncelleyin. Yalnız 40 ms aralıklı seri yazdırma
+  bloğunun içinde veya ESP-NOW alım fonksiyonu al() içinde okumayın.
+  Yeni paket gelmese de zaman aşımı denetimi çalışmalı.
+• Denge için sabit periyot gerekiyorsa alıcının delay(2) çağrısını ve seri
+  yazdırmayı denge döngüsünün dışında tutun. Ayrı görevler kullanılıyorsa
+  komutu zaman damgasıyla birlikte bir kuyruk üzerinden aktarın.
+• Alıcı bir bilgisayara veya başka denetleyiciye USB ile bağlıysa seri
+  çıktı 115200 baud, her satır bir JSON nesnesidir. role="RX" satırında
+  cmd son karardır. link=1 bağlantı, mask=7 üç IMU, state=5 ölçüme hazır,
+  ready=1 komut izni ve priority=1 etkin 50° önceliği anlamına gelir.
+  Seri akış kesilirse önceki hareketi sürdürmeyin.
+
+HAREKET KURALLARI
+
+1. Geçerli paket 250 ms boyunca gelmezse, bir IMU eksikse veya kalibrasyon
+   sürüyorsa alıcı DUR verir. Yumruk her yönden önceliklidir. İki parmağın
+   kapanma yüzdesi de en az %60 olduğunda yumruk algılanır.
+2. İşaret ≥ 50° ise SOL, orta ≥ 50° ise SAG. İkisi de eşiğe ulaşırsa büyük
+   açı kazanır. Eşitlikte işaret seçilir. Parmak bilekten önceliklidir.
+3. İki parmak da 50° altındaysa bilekten aşağı 50–90° ILERI, yukarı
+   50–90° GERI verir. Her iki sınır dahildir.
+4. Kalan durumlarda Eldiven/Hareket.h içindeki 30° kuralları geçerlidir.
+   Normal komutta 160 ms kararlılık aranır. Başlangıçta ve yumruk sonrasında
+   normal komutlar için açık eli 200 ms düz tutun. 50° önceliği için bu
+   bekleme uygulanmaz. Kararda bilek etkisi düzeltilmiş parmak açısı kullanılır.
+
+KAYNAKLAR VE DERLEME
+
+ZIP'i çıkarın. Her kartı kendi klasöründeki .ino üzerinden ayrı açın.
+Aynı klasördeki .h dosyalarını yanında tutun.
+
+  Eldiven/Eldiven.ino    Üç IMU, kalibrasyon ve ESP-NOW vericisi
+         /Hatlar.h       Bir donanım ve iki yazılım I²C hattı
+         /Olcum.h        IMU ölçümü ve kalibrasyon kayıtları
+         /Hareket.h      Normal yön seçimi
+         /Ortak.h        ESP-NOW paketleri ve vericinin seri çıktısı
+
+  Alici/Alici.ino        ESP-NOW alımı, doğrulama, zaman aşımı ve hedefKomut
+       /Oncelik.h        Yumruk ve 50° önceliği
+       /Ortak.h          ESP-NOW paketleri ve alıcının seri çıktısı
+
+İki klasör, kartlara yüklenen sürümlerin kaynaklarını içerir. Ortak.h
+dosyalarındaki kablosuz paket tanımları aynıdır. Alıcının USB çıktısı ek
+olarak priority alanını verir. Protokol değişirse iki tarafta da güncelleyin.
+
+• ESP32-C3 SuperMini, Arduino-ESP32 3.3.13, ESP32C3 Dev Module.
+  USB CDC On Boot açık, 4 MB varsayılan bölümleme, DIO 80 MHz.
+  Kalibrasyonu korumak için Erase All Flash Before Sketch Upload kapalı.
+• Eldiven SDA/SCL pinleri el sırtında 4/5, işarette 6/7, orta parmakta 0/1.
+  GY-521 modüllerinin her biri ayrı I²C hattında, AD0 GND, adres 0x68.
+• ESP-NOW kanal 1, Wi-Fi STA, tekil adresleme. Paket 54 bayt, CRC16,
+  oturum ve sıra denetimi içerir. Pakette 500 değeri 50,0° anlamındadır.
+  Seri JSON çıktısı doğrudan derece verir. Yaklaşık 40 ms'de bir paket gelir.
+
+KART DEĞİŞİRSE
+
+  Eldiven STA MAC    84:C7:BB:FC:A3:78     VERICI
+  Alıcı STA MAC      48:F6:EE:11:5B:F0     ALICI
+
+• Mevcut kartlarla adresleri değiştirmeyin. Başka robot kartı alıcı
+  olacaksa o kartın Wi-Fi STA MAC adresini iki Ortak.h dosyasında ALICI
+  alanına yazın. Yeni eşleşme için iki kartın yazılımını da güncelleyin.
+  COM numarası bilgisayara göre değişebilir ve eşleşmeyi belirlemez.
+• Verici de değişirse iki Ortak.h içinde VERICI adresini güncelleyin.
+  Eldiven.ino içindeki profil kontrolü ilk eldivene özgüdür. Yeni eldivende
+  kendi iki poz kalibrasyonunu kullanın. İlk eldivenin ölçüm profilini
+  yeni karta doğrudan taşımayın.
+• Kalibrasyon kartın kalıcı belleğindedir. Yeni eldiven için seri ekrandan
+  önce N ile düz eli, B ile yumruğu, D ile açık eli bilekten 20–55° aşağı
+  eğerek ileri yönü kaydedin. Her komuttan sonra poz almak için 5 saniye
+  vardır. Ardından 1,25 saniye sabit durun. Mevcut çalışan kartlarda bu
+  adımlara gerek yoktur.
+
+HIZLI KONTROL
+
+Motor çıkışlarını etkinleştirmeden önce alıcı seri ekranında cmd değerini
+kontrol edin. Düz el ve yumrukta 0, aşağı eğimde 1, yukarı eğimde 2,
+yalnız işarette 3, yalnız orta parmakta 4 beklenir. Eldivenin gücü
+kesildiğinde 250 ms zaman aşımından sonra cmd tekrar 0 olmalıdır.

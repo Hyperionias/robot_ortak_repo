@@ -2,7 +2,7 @@
 
 > **Proje:** YTÜ EEF ÇDTP Grup 27 — Modül D (Mobil Değerlendirme & Hakem Uygulaması)  
 > **Mimari:** İnce Flutter UI/Kamera Kabuğu + %100 Saf Rust Çekirdeği (`rust_core/` ↔ `dart:ffi`)  
-> **Teslim Tarihi:** 25 Aralık 2026 | **Son Güncelleme:** 2026-12-23  
+> **Teslim Tarihi:** 25 Aralık 2026 | **Son Güncelleme:** 2026-12-24  
 > **Token Kuralı:** Tüm kodu okumak yerine önce bu indeksten ilgili 1–2 alt-grafı aç veya `py memory_graph/graph_tool.py --query <terim>` çalıştır.
 
 ---
@@ -10,7 +10,7 @@
 ## 1. Anlık Proje Durumu
 - **Tamamlanan:** Faz 1–5, 1 Kasım denetimi, **27 Kasım %100 Saf Rust çekirdek geçişi** ve `AUDIT_REPORT.md` içindeki 11 kritik denetim maddesi (`rust_core/src/*`). 12 Aralık güvenlik/yeniden bağlanma sertleştirmesi ve 23 Aralık yön, dock, Görev 2/3 düzeltmeleri.
 - **Kamera:** 720p (`ResolutionPreset.high`), sürekli `FocusMode.auto`, dokunarak odaklama (`focusAt`), odak kilidi (`toggleFocusLock`).
-- **Firmware uyumu:** Robot ekibinin motor/denge kodu ile `wifi_link` `feature/firmware-birlestirme` dalında (`robot_ortak_repo`) birleştirildi; PC'de sahte donanım + gerçek Rust çekirdeğiyle sınandı. **ESP32 derlemesi ve gerçek robot denenmedi.** Ekibin ayrı kopyasına uygulama bağlanamaz.
+- **Firmware uyumu:** Robot ekibinin motor/denge kodu ile `wifi_link` `feature/firmware-birlestirme` dalında (`robot_ortak_repo`) birleştirildi; PC'de sahte donanım + gerçek Rust çekirdeğiyle sınandı. 24 Aralık'ta yeni eldivenin alıcısı robot oldu ve ESP32 derlemesi geçti. **Gerçek robot denenmedi.** Ekibin ayrı kopyasına uygulama bağlanamaz.
 - **Açık İşler:** öncelik sırasıyla [CONTRACTS_AND_DECISIONS.md §4](./CONTRACTS_AND_DECISIONS.md) içindedir. İlk ikisi: birleşik firmware tezgâh testi, sonra gerçek robot + AprilTag saha testi (Faz 6).
 
 ---

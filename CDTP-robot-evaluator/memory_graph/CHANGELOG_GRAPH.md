@@ -14,6 +14,11 @@
 
 ---
 
+## [2026-12-24] Yeni Eldiven: Alıcı Robotun Kendisi
+- **Değişen Düğümler:** yok (uygulama kodu değişmedi; `twip_firmware` ve `cdtp_eldiven` graf dışındadır)
+- **Özet:** `cdtp_eldiven` eldiven ekibinin 14 Aralık sürümüyle değişti (kodu sabit). Robot 54 baytlık CRC'li paketi çözer ve eski alıcı kartın MAC adresini üstlenir. Uygulama-robot sözleşmesi aynı kaldı; `YOK` paketi kalktı.
+- **Doğrulama:** `graph_tool.py --verify` (PASS); ESP32 derlemesi (normal + B14) başarılı; karar mantığı `Alici.ino` ile 3 milyon çevrimde aynı. Karta yükleme ve gerçek eldiven denenmedi.
+
 ## [2026-12-23] Robot Yazılımının İki Sürümü Birleştirildi
 - **Değişen Düğümler:** yok (uygulama kodu değişmedi; `twip_firmware` graf dışındadır)
 - **Özet:** Robot ekibinin motor, enkoder, anti-windup, yakala ve otomatik dock kodu depodaki `wifi_link` ile `feature/firmware-birlestirme` dalında birleştirildi. Uygulama-robot sözleşmesi aynı kaldı. `x` artık durdurur, motoru `e` keser.

@@ -3,7 +3,7 @@
 
 # MEMORY.MD — Modül D Proje Belleği, Durum Takibi ve Kararlar
 
-> **Son Güncelleme:** 23 Aralık 2026 (Güncel durum ve açık işler `memory_graph/` içindedir)  
+> **Son Güncelleme:** 24 Aralık 2026 (Güncel durum ve açık işler `memory_graph/` içindedir)  
 > **Modül:** Modül D (Mobil Değerlendirme & Hakem Uygulaması)  
 > **Sorumlu:** Mert Danacı (Bilgisayar Mühendisliği)  
 > **Dönem:** 2026-2027 Güz Yarıyılı  
@@ -58,6 +58,7 @@
 * [ ] **Açık İşler** — tam liste: `memory_graph/CONTRACTS_AND_DECISIONS.md` §4
   * [x] Depodaki firmware ile HMAC, ACK/NACK ve PONG çerçeveleri kodda eşlendi (12 Aralık 2026; CRC kullanılmıyor).
   * [x] Robot ekibinin 23 Aralık firmware sürümü `wifi_link` ile birleştirildi (`feature/firmware-birlestirme`; PC'de sınandı).
-  * [ ] Birleşik firmware ESP32'ye derlenip tezgâhta ve gerçek robotta denenmeli.
+  * [x] Yeni eldivenin alıcısı robot oldu; firmware ESP32 için derlendi (24 Aralık).
+  * [ ] Birleşik firmware ESP32'ye yüklenip tezgâhta, eldivenle ve gerçek robotta denenmeli.
   * [ ] Gerçek cihazda AprilTag (Tag36H11, ID 0, 8×8 cm) saha testi (ışık, mesafe, tripod açısı).
 * [ ] **FAZ 6: Final Jüri Saha Demosu (Sıradaki Aşama)**

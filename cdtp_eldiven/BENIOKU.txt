@@ -1,47 +1,29 @@
-ÇDTP ELDİVEN - ROBOT SİSTEMİ
-============================
+ÇDTP ELDİVEN (24 Aralık 2026)
+=============================
 
-KLASÖRLER
-  eldiven_3imu/eldiven_3imu.ino  -> Eldiven ESP32-C3'e yüklenir (gönderici, COM7)
-  robot_alici/robot_alici.ino    -> Robot ESP32-C3'e yüklenir (alıcı, COM8)
-  sistem_arayuz.html             -> Eldiven + kablosuz bağlantı + robot birlikte izleme
-  eldiven_arayuz.html            -> Tek ESP'yi izleyen basit arayüz
-  eski/                          -> Önceki denemeler (tek IMU, 6 IMU) - kullanılmıyor
+GÜNCEL
+  Eldiven/          Eldiven kartının kodu (ESP32-C3). SABİT: değiştirilmez.
+  ENTEGRASYON.txt   Eldiven ekibinin açıklaması: hareketler, paket, kalibrasyon.
+  Alici/            Eski alıcı kartın kodu. Artık KULLANILMIYOR, referanstır.
 
-ARDUINO IDE AYARLARI (iki ESP için de)
-  Board Manager URL: https://espressif.github.io/arduino-esp32/package_esp32_index.json
-  Tools -> Board -> esp32 -> ESP32C3 Dev Module
-  Tools -> USB CDC On Boot -> Enabled
-  Serial Monitor hızı: 115200
+  Üçü de eldiven ekibinin 14 Aralık tarihli zip'inden aynen alınmıştır.
 
-ELDİVEN BAĞLANTILARI (ESP32-C3 + TCA9548A + 3x MPU6050)
-  C3 3V3  -> breadboard + hattı      C3 GND -> breadboard - hattı
-  C3 GPIO6 -> TCA SDA                C3 GPIO7 -> TCA SCL
-  TCA VIN -> +, TCA GND -> -, TCA A0/A1/A2 -> GND (adres 0x70)
-  İşaret IMU : SDA -> SD0, SCL -> SC0
-  Orta IMU   : SDA -> SD1, SCL -> SC1
-  Yüzük IMU  : SDA -> SD2, SCL -> SC2
-  Tüm IMU'lar: VCC -> +, GND -> -, AD0 boş veya GND (adres 0x68)
+ALICI ARTIK ROBOTUN KENDİSİ
+  Eldiven -> ESP-NOW -> robotun ESP32'si (twip_firmware).
+  Alıcı mantığı: twip_firmware/src/glove_receiver.cpp
+  Robot, eski alıcı kartın adresini (48:F6:EE:11:5B:F0) üstlenir. Bu yüzden
+  eldivene yeniden kod yüklemek gerekmez.
+  ESKİ ALICI KARTI ÇALIŞTIRMAYIN: aynı adresli iki cihaz olur.
 
-ROBOT ESP
-  Sadece USB ile beslenir. Komutları seri porta "KOMUT:ILERI" şeklinde yazar
-  (Raspberry Pi buradan okuyacak). 300 ms sinyal gelmezse "KOMUT:DUR".
+HAREKETLER (sağ el, avuç aşağı)
+  Bilek aşağı 30°+   İLERİ        Yalnız işaret 30°+   SOL
+  Bilek yukarı 30°+  GERİ         Yalnız orta 30°+     SAĞ
+  Düz el / yumruk    DUR
+  Açılışta ve yumruktan sonra eli 0,2 sn düz tutun.
 
-HABERLEŞME
-  ESP-NOW, yayın adresi (FF:FF:FF:FF:FF:FF). Eşleştirme / MAC gerekmez.
-  Eldiven 10 paket/sn gönderir.
+ELDİVEN_PANEL.HTML
+  DİKKAT: Şu an yalnız Demo modu çalışır. Panel eski seri biçimi (v:2) bekler,
+  güncel eldiven v:3 yollar. Paneldeki hareket açıklamaları da eski sürüme aittir.
 
-KULLANIM (komutlar)
-  Açılışta 3 sn eli açık, düz ve sabit tut (kalibrasyon).
-  Yumruk yap, 1 sn tut     -> komut modu AÇ/KAPA (karttaki LED)
-  Sadece işaret bükülü     -> ILERI
-  İşaret + orta bükülü     -> GERI
-  Sadece orta bükülü       -> SAG
-  Sadece yüzük bükülü      -> SOL
-  El açık / diğer          -> DUR
-  Bükülü eşiği 45° (kodda ESIK_ON). 15 sn DUR kalırsa mod kapanır.
-
-ARAYÜZ
-  HTML dosyasını Chrome veya Edge ile aç (Claude önizlemesinde çalışmaz).
-  Arduino IDE'nin Serial Monitor'ü kapalı olmalı (portu kilitler).
-  İlk seferde "Bağlan" ile portu seç; sonra otomatik bağlanır.
+eski/
+  Önceki eldiven (TCA9548A çoklayıcılı) ve arayüzleri. Güncel robotla ÇALIŞMAZ.

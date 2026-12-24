@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ÇDTP · Eldiven / Doğrudan 3 IMU</title><link rel="icon" href="data:,">
+<style>
+:root{--ink:#152e39;--dim:#57717c;--line:#d7e1e2;--teal:#008875;--orange:#d9602d;--blue:#456ece;--bg:#eef3f3}
+*{box-sizing:border-box}body{margin:0;font:14px "Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink)}main{max-width:1280px;margin:auto;padding:20px clamp(15px,3vw,40px)}header,nav,.row,.tag,.sig,.view,.right,.key,#guide,.headline{display:flex;align-items:center}header,.row,.headline{justify-content:space-between;gap:12px}header{margin:0 0 18px;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:23px;font-weight:680;letter-spacing:-.65px}h2{font-size:16px;letter-spacing:-.25px}nav,.right,.view,.sig{gap:9px}nav{flex-wrap:wrap}.logo{display:grid;place-content:center;width:43px;height:43px;border-radius:13px;background:#163a44;color:#81edce}small,.sub,.muted{color:var(--dim);font-size:12px}.sub{margin-top:2px}button{font:600 13px "Segoe UI",Arial,sans-serif;border:1px solid var(--line);color:var(--ink);background:#fff;min-height:37px;border-radius:9px;cursor:pointer;padding:8px 14px;transition:.16s}button:hover:not(:disabled){border-color:var(--teal);background:#e8f7f3}button:focus-visible{outline:3px solid #e5a332}button:disabled{opacity:.45;cursor:default}.primary{background:#006c61;border-color:#006c61;color:white}.primary:hover:not(:disabled){background:#00534a}.tag,.label,.mono,.unit,.ch{font:600 11px Consolas,monospace;letter-spacing:.6px}.tag{padding:7px 10px;border-radius:7px;background:#deeee8;color:#136552;gap:7px;letter-spacing:.3px}.tag:before,.dot{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor}.tag.warn{background:#ffecd4;color:#985413}.tag.idle{background:#e1e9eb;color:#516978}.dot{margin-right:6px}.panel{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 2px 4px #11273104}.grid{display:grid;grid-template-columns:1.14fr 1fr;gap:15px}.hand{position:relative;display:flex;flex-direction:column;background:radial-gradient(ellipse at 45% 35%,#fdfefe,#e7eeee);isolation:isolate}.hand:before{position:absolute;inset:0;content:"";background-image:radial-gradient(#9fb8bd80 .9px,transparent 1px);background-size:19px 19px;z-index:-1;mask-image:linear-gradient(transparent,#000 20%,#000 80%, transparent)}
+.hand>.row{padding:17px 19px 0}.hand canvas{width:100%;height:clamp(292px,42vh,435px);display:block;touch-action:none;cursor:grab}.hand canvas:active{cursor:grabbing}.view{gap:3px;border-radius:9px;padding:3px;background:#dce6e8}.view button{min-height:26px;font-size:12px;padding:4px 11px;background:none;border:0;border-radius:7px}.view .active{background:white;box-shadow:0 1px 4px #27435117}.caption{margin:auto 18px 13px;color:#4f6b77;text-align:center;font-size:12px}.stack{display:grid;gap:14px;grid-template-rows:auto 1fr}.command{background:#163641;color:white;padding:17px 21px;border-color:#163641;position:relative;display:flex;align-items:center;gap:17px;min-height:115px}.command .label{color:#aed0d5;letter-spacing:1.25px}.command h2{font-size:31px;letter-spacing:.5px;line-height:1.25;margin:3px 0}.command p{color:#d5e5e8;font-size:13px;line-height:1.45;max-width:40em}.symbol{display:grid;place-items:center;width:67px;height:67px;flex:none;border:1px solid #99ddce50;border-radius:50%;background:#24505a;color:#9df5d8}.readouts{padding:15px 19px 12px;display:flex;flex-direction:column}.readouts .row{margin-bottom:5px}.sensor{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:13px;border-bottom:1px solid #e8eeee;padding:12px 0;flex:1}.ch{font-size:11px;background:color-mix(in srgb,currentColor 9%,white);border-radius:8px;padding:9px;white-space:nowrap}.sensor b{display:block;font-size:14px;font-weight:650;color:var(--ink)}.sensor small{display:block;margin-top:3px}.sensor strong{font-size:24px;line-height:1.2;letter-spacing:-.7px;font-weight:650;font-variant-numeric:tabular-nums}.track{height:4px;margin-top:7px;background:#e7eeef;border-radius:4px;max-width:250px;overflow:hidden;position:relative}.track i{height:100%;display:block;background:currentColor;border-radius:4px;width:0}.sensor.off .track i{display:none}.sensor.off strong{color:#859ba4}.sensor.off .ch{color:#697f8a}.action{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 0 0;flex-wrap:wrap}.action button{font-size:12px;min-height:33px;padding:6px 12px}.action small{max-width:62%;line-height:1.4}
+#guide{gap:12px;padding:12px 16px;margin-bottom:14px;background:#fff6e7;color:#704214;border:1px solid #efd7b7;border-radius:12px;line-height:1.5}#guide.ok{background:#e0f5ee;border-color:#b6e6d7;color:#135947}#guide b{white-space:nowrap}
+#demoBar{padding:10px 15px;margin-top:14px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}#demoBar button{min-height:32px;flex:1;padding:5px 10px;font-size:12px}#demoBar button.active{background:#183d46;border-color:#183d46;color:white}#demoBar small{margin-right:6px;font-weight:600}
+.chart{margin-top:14px;padding:16px 19px 11px}.chart .row{flex-wrap:wrap}.chart canvas{display:block;width:100%;height:133px;margin-top:6px}.key{gap:15px;flex-wrap:wrap;font-size:12px;color:var(--dim)}.key span{white-space:nowrap}footer{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;color:var(--dim);font-size:12px;padding:13px 2px}footer button,.link{background:none;font-size:12px;color:var(--teal);padding:0;border:none;min-height:0}.dot.a{color:var(--blue)}.dot.b{color:var(--teal)}.dot.c{color:var(--orange)}[hidden]{display:none!important}
+dialog{border:1px solid var(--line);border-radius:17px;max-width:min(520px,92vw);padding:24px;color:var(--ink);box-shadow:0 18px 70px #1b3e4666}dialog::backdrop{background:#0d242a70;backdrop-filter:blur(4px)}dialog p,dialog li{line-height:1.55;margin:10px 0}dialog h2{font-size:19px}dialog ul,dialog ol{padding-left:22px}dialog .row{margin-top:16px}.note{border-radius:10px;background:var(--bg);padding:11px}#help{height:37px;min-width:37px;padding:5px;font-size:15px}
+@media(max-width:950px){main{padding:14px}.grid{grid-template-columns:1.04fr 1fr;gap:10px}.stack{gap:10px}.readouts,.command{padding:14px}.symbol{width:50px;height:50px}.sensor{gap:10px}.hand>.row{padding:14px 13px 0}.command h2{font-size:26px}.action small{max-width:54%}.hand canvas{margin:auto}.ch{padding:7px}.sensor strong{font-size:21px}h1{font-size:20px}.chart{margin-top:10px}.chart canvas{height:115px}}
+@media(max-width:730px){.grid{display:flex;flex-direction:column}.stack{display:contents}.command{order:-1;min-height:90px}.hand canvas{height:320px}.hand h2{font-size:15px}header{gap:13px;margin-bottom:13px}nav{width:100%;gap:6px}nav button{font-size:12px;padding:7px 10px}nav .tag{margin-right:auto}main{padding:12px}.chart .row{gap:9px}.chart{padding:14px}.key{gap:10px}#guide{display:block;font-size:13px}#guide b{display:block}.sensor{padding:10px 0}.readouts{padding:14px 17px}.action small{max-width:60%}#demoBar{margin-top:10px}#demoBar small{width:100%}#demoBar button{padding:5px 8px}.caption{font-size:11px}.command .label{font-size:10px}.command h2{font-size:24px}.command p{font-size:12px}}
+</style></head>
+<body><main>
+<header><div class="right"><div class="logo"><svg width="31" height="31" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 32 32"><path d="M11 26C9 24 3 16 5 15q1-1 3 0l3 3V7a2 2 0 014 0v6-9a2 2 0 014 0v9-6a2 2 0 014 0v8-4a2 2 0 014 0v8q0 5-5 9H13z"/><path d="M14 20h3l2-4 2 6 1-2h2"/></svg></div><div><h1>Eldiven izleme</h1><p class="sub">YTÜ · ÇDTP Grup 27 &nbsp;/&nbsp; ESP32-C3 SuperMini · Doğrudan 3 IMU</p></div></div>
+<nav><span class="tag idle" id="status">BAĞLI DEĞİL</span><button id="demo">Demo</button><button class="primary" id="usb">USB ile bağlan</button><button id="help" title="Bağlantı ve hareketler" aria-label="Yardım">?</button></nav></header>
+<div id="guide" hidden><b id="guideTitle"></b><span id="guideText"></span></div>
+<div class="grid">
+<section class="panel hand"><div class="row"><h2>Sağ el modeli</h2><div class="view"><button id="v3" class="active">3B</button><button id="top">Üst</button><button id="side">Yan</button></div></div><canvas id="model" aria-label="İşaret ve orta parmak bükülmesi ile el yatışı"></canvas><p class="caption">Döndürmek için sürükle. Gri parmaklarda sensör yok.</p></section>
+<div class="stack">
+<section class="panel command"><div class="symbol"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path id="glyph"/></svg></div><div><div class="label" id="cmdTitle">ELDİVEN KOMUTU</div><h2 id="cmd">DUR</h2><p id="why">Ölçüm bekleniyor.</p></div></section>
+<section class="panel readouts"><div class="row"><h2>Sensörler</h2><small class="mono" id="count">0 / 3</small></div><div id="sensors" style="display:contents"></div>
+<div class="action"><small id="calstate">Kalibrasyon için eldiveni bağla.</small><button id="cal" disabled>Kalibre et</button><button hidden id="cancel">İptal</button></div></section>
+</div></div>
+<section id="demoBar" class="panel" hidden><small>Demo hareketleri</small><button id="auto" class="active">Otomatik</button><button data-pose="0">Dur</button><button data-pose="1">İleri</button><button data-pose="2">Geri</button><button data-pose="3">Sol</button><button data-pose="4">Sağ</button></section>
+<section class="chart panel"><div class="row"><div class="right"><h2>Açı geçmişi</h2><small>Son 10 sn</small></div><div class="key"><span><i class="dot a"></i>El yatışı</span><span><i class="dot b"></i>İşaret</span><span><i class="dot c"></i>Orta</span><button id="csv" class="link">CSV indir ↓</button></div></div><canvas id="plot" aria-label="Son 10 saniyenin ölçülen açı grafiği"></canvas></section>
+<footer><span id="foot">USB · 115200 baud &nbsp; / &nbsp; 3 ayrı I²C hattı</span><span id="rate"></span><button id="how">Bağlantı ve hareketler ↗</button></footer>
+<dialog id="info"><h2>Bağlantı ve hareketler</h2><p>Bilgisayarda Chrome veya Edge ile aç. Arduino Seri Monitör kapalıyken <b>USB ile bağlan</b> üzerinden kartı seç. Kartla USB kullanırken harici 5 V beslemeyi ayır.</p><p class="note"><b>SDA / SCL sırasıyla</b><br>IMU 1 · El sırtı · GPIO4 / GPIO5<br>IMU 2 · İşaret · GPIO6 / GPIO7<br>IMU 3 · Orta · GPIO0 / GPIO1<br><br>VCC → 3V3, GND ve AD0 → GND. Her sensörün saat ve veri hatları ayrı kalır. Üç I²C adresi de 0x68. Kimlik 0x70 veya 0x68 olabilir.</p><p>Sağ elini avuç aşağı tut. Her yön değişiminden önce iki parmağını açıp elini en az 0,2 saniye düz tut.</p><ul><li><b>DUR</b> — El düz, iki parmak açık.</li><li><b>İLERİ</b> — Yalnız orta parmak bükülü.</li><li><b>GERİ</b> — İki parmak da kökten bükülü.</li><li><b>SOL / SAĞ</b> — Parmaklar açıkken ilgili kenarı 25–50° indir.</li></ul><p>Görseldeki eklem dağılımı tahminidir. Her parmakta tek sensör olduğu için uç eklemler ayrı ölçülmez. Demo düğmeleri robota komut göndermez. CSV en son 60 saniyeyi içerir.</p><div class="row"><span></span><button class="primary" onclick="this.closest('dialog').close()">Anladım</button></div></dialog>
+<dialog id="setup"><h2>İki pozla kalibrasyon</h2><p>Motorlar devre dışıyken eldiveni tak. Kartların +X oku sağa, +Z yönü el sırtından dışarı baksın.</p><ol><li><b>Elini aç.</b> El sırtını yatay tut ve parmaklarını düz uzat.</li><li><b>Yumruk yap.</b> El sırtını oynatmadan işaret ve orta parmağı kökten en az 35° bük.</li></ol><p class="note">Her poz için 4 saniye hazırlık, 1 saniye ölçüm var. Başarılı sonuç karta kaydedilir. Kalibrasyon sırasında komut DUR olur.</p><div class="row"><button id="no">Vazgeç</button><button class="primary" id="yes">Başlat</button></div></dialog>
+<script>
+'use strict';
+const $=s=>document.getElementById(s),clamp=(v,l,h)=>Math.min(h,Math.max(l,v)),colors=['#456ece','#008875','#d9602d'],names=['El sırtı','İşaret parmağı','Orta parmak'];
+const pins=['4 / 5','6 / 7','0 / 1'],hataMetni=['','Başlatılıyor','Yanıt yok','Kimlik tanınmadı','Okuma veya ayar hatası','Veri yenilenmiyor','İvme geçersiz','Hat düşük seviyede','AD0 pinini GND’ye bağla'];
+const hex=v=>'0x'+Number(v).toString(16).toUpperCase().padStart(2,'0');
+function sensorSorunu(p,j){
+ const e=p?.err?.[j];
+ return (hataMetni[e]||'Ölçüm yok')+(e===3?' ('+hex(p.id?.[j]||0)+')':'');
+}
+const words=['DUR','İLERİ','GERİ','SOL','SAĞ'],explain=['El yatay, iki parmak açık.','İşaret açık, orta parmak bükülü.','İşaret ve orta parmak bükülü.','İki parmak açık, sol kenar aşağıda.','İki parmak açık, sağ kenar aşağıda.'];
+const glyphs=['M11 11H29V29H11Z','M20 33V7M9 18L20 7L31 18','M20 7V33M9 22L20 33L31 22','M33 20H7M18 9L7 20L18 31','M7 20H33M22 9L33 20L22 31'];
+for(let j=0;j<3;j++)$('sensors').insertAdjacentHTML('beforeend','<div class="sensor off" id="s'+j+'" style="color:'+colors[j]+'"><span class="ch">IMU '+(j+1)+'</span><div><b>'+names[j]+'</b><small id="desc'+j+'">Veri yok</small><small id="io'+j+'">SDA / SCL · '+pins[j]+'</small><div class="track"><i id="bar'+j+'"></i></div></div><strong id="val'+j+'">—</strong></div>');
+
+
+const D=Math.PI/180, sin=Math.sin,cos=Math.cos, mix=(a,b,t)=>a+(b-a)*t;
+let az=-.54,el=.27,drag=null;
+function camera(id,x,y){az=x;el=y;for(const k of ['v3','top','side'])$(k).classList.toggle('active',k===id)}
+$('v3').onclick=()=>camera('v3',-.54,.27);$('top').onclick=()=>camera('top',0,0);$('side').onclick=()=>camera('side',-1.42,.06);
+const M=$('model');
+M.onpointerdown=e=>{drag=[e.clientX,e.clientY,az,el];M.setPointerCapture(e.pointerId)};
+M.onpointermove=e=>{if(drag)camera('',clamp(drag[2]+(e.clientX-drag[0])*.012,-1.65,1.65),clamp(drag[3]+(e.clientY-drag[1])*.011,-.9,.9))};
+M.onpointerup=M.onpointercancel=M.onlostpointercapture=()=>drag=null;
+function surface(c){
+ const w=c.clientWidth,h=c.clientHeight,r=Math.min(2,devicePixelRatio||1),g=c.getContext('2d');
+ if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
+ g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return [g,w,h]
+}
+let shown=[0,0,0,0];
+function hand(f,dt){
+ const [g,w,h]=surface(M),S=Math.min(w/310,h/244),cx=w*.52,cy=h*.48;
+ const goals=f?[f.mask&1?f.bank:0,f.mask&1?f.pitch:0,(f.mask&3)==3?f.i:0,(f.mask&5)==5?f.m:0]:[0,0,0,0];
+ shown=shown.map((v,j)=>mix(v,goals[j],1-Math.exp(-dt/52)));
+ const a=az+shown[0]*D, b=el-clamp(shown[1],-65,65)*D;
+ const view=([x,y,z])=>{
+   const u=y*cos(b)-z*sin(b),v=y*sin(b)+z*cos(b);
+   const X=x*cos(a)+v*sin(a), Z=v*cos(a)-x*sin(a),k=620/(620-Z);
+   return [cx+S*X*k,cy-S*u*k,Z,k*S];
+ };
+ // 3B eklem zinciri. X sağa, Y parmak uçlarına, Z elin dışına.
+ const parts=[],pins=[];
+ const joint='#34515a',ivory='#d9e4e6',shell='#f0f5f6';
+ function bone(A,B,r,col,order=0){
+   const p=view(A),q=view(B),z=(p[2]+q[2])/2+order;
+   parts.push([z,()=>{
+    const x=p[0],y=p[1],X=q[0],Y=q[1],l=Math.hypot(X-x,Y-y),R=(p[3]+q[3])*.5*r;
+    const un=l>.01?(X-x)/l:0,vn=l>.01?(Y-y)/l:1;
+    const grad=g.createLinearGradient(x+vn*R,y-un*R,x-vn*R,y+un*R);
+    const tint=(color,m,add=0)=>'rgb('+[1,3,5].map(j=>clamp(Math.round(parseInt(color.slice(j,j+2),16)*m+add),0,255)).join(',')+')';
+    grad.addColorStop(0,tint(col,.68));grad.addColorStop(.24,tint(col,.96));grad.addColorStop(.49,tint(col,.88,30));grad.addColorStop(.82,tint(col,.92));grad.addColorStop(1,tint(col,.67));
+    g.beginPath();g.moveTo(x,y);g.lineTo(X+.001,Y);g.lineCap='round';g.lineWidth=R*2+1.8;g.strokeStyle='#18374291';g.stroke();g.lineWidth=R*2;g.strokeStyle=grad;g.stroke();
+   }])
+ }
+ function shield(y0,y1,r0,r1,depth,col,level){
+   const outline=[],n=28;
+   for(let j=0;j<n;j++){
+     let t=j*2*Math.PI/n;
+     const sp=v=>Math.sign(v)*Math.pow(Math.abs(v),.43),v=(sp(sin(t))+1)/2;
+     outline.push([sp(cos(t))*mix(r0,r1,v),mix(y0,y1,v)]);
+   }
+   const path=(z)=>{g.beginPath();outline.forEach(([x,y],i)=>{let p=view([x,y,z]);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});g.closePath()};
+   parts.push([view([0,(y0+y1)*.5,0])[2]+level,()=>{
+     const dir=cos(a)>=0?1:-1;
+     for(let j=-depth;j<depth;j+=.8){path(j*dir);g.fillStyle=j<-depth*.4?'#334c56':j<depth*.3?'#70888f':'#b6c8cc';g.fill()}
+     const l=view([-r0,y0,depth]),r=view([r1,y1,depth]),grad=g.createLinearGradient(l[0],l[1],r[0],r[1]);
+     grad.addColorStop(0,col);grad.addColorStop(.6,col===joint?'#48636d':'#f8faf9');grad.addColorStop(1,col);
+     path(depth*dir);g.fillStyle=grad;g.fill();g.strokeStyle='#52727e88';g.lineWidth=1;g.stroke();
+   }])
+ }
+ const tone=j=>colors[j];
+ shield(-102,-78,30,30,11,joint,-7);
+ shield(-94,-74,33,33,13,ivory,-4);
+ shield(-77,8,31,43,12,ivory,1);
+ bone([-26,-55,-2],[-52,-27,-1],13,ivory,-1);
+ bone([-51,-28,0],[-56,-20,0],9,joint);bone([-56,-20,0],[-68,-5,2],10,shell);
+ bone([-68,-6,2],[-70,1,2],7,joint);bone([-70,2,2],[-75,12,3],8.6,shell);
+ pins[0]=view([0,-35,16]);
+ const met=[[ -31,5,-9,[41,25,19],9.5],[ -10.5,9,-2,[46,28,20],9.7],[10.5,6,6,[42,26,19],9.4],[31,-1,13,[33,19,16],8.1]];
+ for(let j=0;j<4;j++){
+   const [x,y,s,lens,r]=met[j],deg=j<2?clamp(shown[2+j],0,108):8+j*2;
+   let p=[x,y,0],flex=0;
+   for(let k=0;k<3;k++){
+     flex+=deg*D*[1,.82,.43][k];
+     const v=[sin(s*D)*cos(flex),cos(s*D)*cos(flex),-sin(flex)];
+     const step=u=>p.map((e,i)=>e+u*v[i]);
+     let q=step(lens[k]);
+     bone(p,step(5),r*.82,joint,1);
+     const col=j<2?(k===0?tone(j+1):k===1?'#eff6f6':j===0?'#85dacc':'#ffc1a0'):ivory;
+     bone(step(r+1),step(lens[k]-(k===2?1:5)),r*(1-k*.085),col,2);
+     if(k===0 && j<2)pins[j+1]=view(step(lens[k]*.54).map((u,i)=>u+(i===2?cos(flex)*r:i===1?sin(flex)*r:0)));
+     p=q;
+   }
+ }
+ let sh=g.createRadialGradient(cx,cy+22,0,cx,cy+22,S*105);
+ sh.addColorStop(0,'#44677024');sh.addColorStop(1,'#44677000');g.fillStyle=sh;g.fillRect(0,0,w,h);
+ parts.sort((p,q)=>p[0]-q[0]).forEach(p=>p[1]());
+ for(let j=0;j<3;j++){
+   let [x,y]=pins[j],left=j===1, good=f&&(f.mask&(1<<j)),c=tone(j);
+   let lx=left?Math.max(12,w*.065):Math.min(w-68,w*.935-56),ly=h*[.73,.25,.16][j];
+   const edge=left?lx+53:lx;
+   g.strokeStyle=c;g.lineWidth=1.15;g.beginPath();g.moveTo(x,y);g.lineTo(mix(edge,x,.34),ly);g.lineTo(edge,ly);g.stroke();
+   g.beginPath();g.arc(x,y,Math.max(5,5.4*S),0,Math.PI*2);g.fillStyle='white';g.fill();g.lineWidth=1.8;g.stroke();
+   g.beginPath();g.arc(x,y,Math.max(2.6,3.05*S),0,Math.PI*2);g.fillStyle=good?c:'#a6b7be';g.fill();
+   g.beginPath();g.roundRect(lx,ly-12,54,24,7);g.fillStyle='#fffffff2';g.fill();g.lineWidth=1;g.strokeStyle=c+'70';g.stroke();g.fillStyle=c;g.textAlign='center';g.font='bold 12px Consolas,monospace';g.fillText('IMU '+(j+1),lx+27,ly+4);
+ }
+}
+
+
+let f=null,mode='idle',hist=[],last=-Infinity,dev=null,rd=null,task=null,stopped=false;
+let detail='',bridge=location.origin==='http://127.0.0.1:8273',bridgePort='',hostFrame=null,hostLast=-Infinity,wasHere=false,rom=0;
+let pose=-1,start=performance.now(),vals=[0,0,0],frameNo=0;
+const now=()=>performance.now(), text=(s,t)=>{if($(s).textContent!==t)$(s).textContent=t};
+function change(m){mode=m;f=null;last=-Infinity;hist=[];detail='';start=now();frameNo=0;shown=[0,0,0,0];pose=-1;vals=[0,0,0];$('demoBar').hidden=m!=='demo';highlight()}
+function valid(p){return p&&p.v===2&&['TX','RX'].includes(p.role)&&['t','seq','mask','state','cmd','bank','pitch','ip','mp','i','m','mux','radio','ready','left','link'].every(k=>Number.isFinite(p[k]))&&Number.isInteger(p.cmd)&&p.cmd>=0&&p.cmd<5&&p.mask>=0&&p.mask<=7}
+function feed(p){
+ if(!valid(p))return;
+ if(f&&f.seq===p.seq&&f.t===p.t&&!(p.role==='RX'&&!p.link))return;
+ f=p;last=now();
+ hist.push({at:last,values:[p.mask&1?p.bank:null,(p.mask&3)===3?p.i:null,(p.mask&5)===5?p.m:null],p});
+ while(hist.length&&(hist[0].at<last-60000||hist.length>3500))hist.shift()
+}
+function demoTick(){
+ const t=(now()-start)/1000,stage=Math.floor(t/3.6)%4,j=pose>=0?pose:(t%3.6<.9?0:[1,3,2,4][stage]),targets=[[0,0,0],[0,0,77],[0,73,79],[-36,0,0],[36,0,0]][j];
+ vals=vals.map((v,i)=>mix(v,targets[i],.22));
+ let [bank,i,m]=vals;bank+=sin(4*t)*.65;i+=1+sin(t*3)*.7;m+=1+sin(t*4.6)*.8;
+ let settled=vals.every((v,k)=>Math.abs(v-targets[k])<4);
+ feed({v:2,t:Math.floor(t*1000),seq:++frameNo,role:'TX',link:-1,mask:7,mux:1,state:5,cmd:settled?j:0,ready:1,radio:0,left:0,bank,pitch:sin(t)*1.2,i,m,ip:Math.min(100,Math.round(i*1.28)),mp:Math.min(100,Math.round(m*1.24))})
+}
+function highlight(){
+ $('auto').classList.toggle('active',pose<0);
+ document.querySelectorAll('[data-pose]').forEach(el=>el.classList.toggle('active',pose===+el.dataset.pose))
+}
+$('auto').onclick=()=>{start=now();pose=-1;highlight()};
+document.querySelectorAll('[data-pose]').forEach(el=>el.onclick=()=>{pose=+el.dataset.pose;highlight()});
+function notice(a='',b='',good=false){$('guide').hidden=!a;$('guide').className=good?'ok':'';text('guideTitle',a);text('guideText',b)}
+function paint(){
+ const d=mode==='demo', src=mode==='host',live=src||mode==='usb',p=now()-last<360?f:null;
+ const rx=p?.role==='RX',lost=rx&&!p.link,mask=p?.mask||0,old=p&&!d&&!rx&&p.direct!==1,ok=mask===7&&!lost&&!old&&!!p?.mux,cal=p&&p.state>=1&&p.state<=4,ready=ok&&p.state===5;
+ const n=[1,2,4].filter(v=>v&mask).length,c=ready&&p.ready?p.cmd:0;
+ text('status',d?'DEMO':live&&p?(src?bridgePort:'USB')+(rx?' · ALICI':' · CANLI'):live?'BEKLENİYOR':'BAĞLI DEĞİL');
+ $('status').className='tag '+(d?'warn':p?'':'idle');
+ text('demo',d?'Demodan çık':'Demo');
+ text('usb',live?'Bağlantıyı kes':bridge&&hostFrame?'Canlıya dön':'USB ile bağlan');
+ $('demo').disabled=mode==='usb'&&!p;
+ text('cmdTitle',d?'DEMO KOMUTU':rx?'ALICI HEDEFİ':'ELDİVEN KOMUTU');text('cmd',words[c]);$('glyph').setAttribute('d',glyphs[c]);
+ let why=!p?'Yeni ölçüm bekleniyor.':lost?'Kablosuz bağlantı yok.':!ok?'Üç geçerli sensör ölçümü gerekiyor.':cal?'Kalibrasyon sürüyor.':!ready?'Hareket için kalibrasyon gerekiyor.':!p.ready?'İki parmağını aç ve elini düz tut.':!c&&(Math.abs(p.bank)>12||p.ip>25||p.mp>25||Math.abs(p.pitch)>12)?'Hareket geçişi veya tanımsız poz.':explain[c];
+ text('why',why);text('count',d?'3 / 3 · DEMO':n+' / 3 · IMU');
+ if(detail)notice('Bağlantı',detail);
+ else if(d)notice('Simülasyon',hostFrame?'Örnek hareketler gösteriliyor. Canlı ölçüm için “Canlıya dön”e bas.':'Bu hareketler örnektir. Robota komut gönderilmez.');
+ else if(!p)notice(live?'Veri bekleniyor':'Başlangıç',live?'Kartı, USB kablosunu ve seri bağlantıyı kontrol et.':'Eldiveni USB ile bağla veya örnek hareketleri izlemek için Demo’yu aç.');
+ else if(lost)notice('Sinyal yok','Alıcıya geçerli paket gelmiyor. Eldiven beslemesini, kanalını ve verici adresini kontrol et.');
+ else if(old)notice('Eski yazılım','Elindeki kart doğrudan bağlantı sürümünü bildirmiyor. Doğrudan 3 IMU sürümünü yükle.');
+ else if(!ok)notice('Sensör kontrolü',names.map((name,j)=>mask&(1<<j)?'':name+' (SDA / SCL '+pins[j]+') · '+sensorSorunu(p,j)).filter(Boolean).join('   /   ')||'Hat denetimini kontrol et.');
+ else if(cal)notice(['','1 / 2 · Elini aç','1 / 2 · Sabit tut','2 / 2 · Yumruk yap','2 / 2 · Sabit tut'][p.state],p.state%2?'Ölçüme '+p.left+' sn kaldı. El sırtın yatay kalsın.':'Ölçülüyor, hareket etme.',true);
+ else if(p.state===6)notice('Pozları yeniden dene','Elini sabit tut. İki parmak kökten en az 35° bükülmeli. El sırtı 12°’den fazla oynamamalı.');
+ else if(p.state===7)notice('Kayıt hatası','Kalibrasyon kart belleğine yazılamadı. Yeniden dene.');
+ else if(!ready&&!rx&&p.z?.[0]<.70)notice('El sırtını düz tut','Avuç aşağıyken el sırtı modülünün +Z yönü yukarı bakmalı. Düzeltip kalibrasyonu başlat.');
+ else if(!ready)notice('İlk kullanım',rx?'Kalibrasyonu doğrudan eldivenin USB bağlantısı üzerinden yap.':'Elini düz tut ve Kalibre et düğmesine bas. Kalibrasyona kadar açı ve yüzdeler yaklaşık değerlerdir.',true);
+ else if(!p.radio)notice('Kablosuz iletişim','ESP-NOW gönderimi hazır değil. USB verisi izlenebilir.');
+ else notice();
+ for(let j=0;j<3;j++){
+   let good=!!(mask&(1<<j)),v=p?[p.bank,p.i,p.m][j]:0,viz=good&&(mask&1),pc=p?[Math.abs(p.bank)/.6,p.ip,p.mp][j]:0;
+   $('s'+j).classList.toggle('off',!viz);text('val'+j,viz?(v>=.5&&j===0?'+':'')+Math.round(v)+'°':'—');
+   text('desc'+j,!good?(p?sensorSorunu(p,j):'Veri yok'):!viz?'Referans yok':j?(pc<=25?'Açık':pc>=65?'Bükülü':'Kısmen bükülü')+' · %'+pc:(v< -12?'Sol':v>12?'Sağ':'Yatay')+' · Öne eğim '+Math.round(p.pitch)+'°');
+   let meta='SDA / SCL · '+pins[j];
+   if(p?.direct===1 && p?.id?.[j])meta+=' · ID '+hex(p.id[j]);
+   if(good&&p?.direct===1&&Number.isFinite(p?.g?.[j]))meta+=' · '+p.g[j].toFixed(2).replace('.',',')+' g';
+   text('io'+j,meta);
+   $('bar'+j).style.width=clamp(pc,0,100)+'%'
+ }
+ $('cancel').hidden=!(p&&!d&&!rx&&(cal||p.state>=6));$('cal').hidden=!!cal;
+ $('cal').disabled=d||!ok||rx||!live;
+ text('calstate',d?'Örnek sensör verisi':!p?'Kalibrasyon için kartı bağla.':rx?'Alıcı · Yalnız izleme':!ok?'Üç sensör bekleniyor.':cal?'Ölçüm sırasında sabit tut.':ready?'Kalibrasyon kayıtlı.':'Kalibrasyon gerekli.');
+ text('foot',d?'Demo · Gerçek donanımdan bağımsız':!p?'ESP32-C3 · USB 115200 baud':'USB 115200 · '+(old?'Önceki sürüm':rx?'Alıcı':n+'/3 doğrudan I²C')+' · '+(rx?(p.link?'ESP-NOW alındı':'Paket yok'):(p.radio?'ESP-NOW gönderimi açık':'Radyo hatası')));
+ text('rate',p?hist.filter(o=>o.at>=now()-1000).length+' örnek/sn  ·  #'+p.seq:'');
+ $('csv').disabled=!hist.some(o=>o.values.some(x=>x!==null))
+}
+function plot(t){
+ const [g,w,h]=surface($('plot')),x=u=>38+(w-57)*(1+u/10000),y=v=>9+(h-31)*(95-clamp(v,-55,95))/150;
+ g.font='11px Segoe UI, sans-serif';g.textAlign='right';g.fillStyle='#64808a';g.lineWidth=1;
+ for(let v of [-45,0,45,90]){g.strokeStyle=v?'#e0e8ea':'#b2c6cb';g.fillText(v+'°',30,y(v)+4);g.beginPath();g.moveTo(38,y(v));g.lineTo(w-16,y(v));g.stroke()}
+ for(let i=0;i<=10;i+=w<420?5:2){g.textAlign='center';g.fillText(i?'−'+i+' sn':'Şimdi',x(-i*1000),h-3)}
+ const pts=hist.filter(o=>o.at>=t-10000);
+ if(!pts.some(o=>o.values.some(x=>x!==null))){g.fillStyle='#f6fafa';g.fillRect(w/2-73,h*.45-13,160,26);g.fillStyle='#55707b';g.font='13px Segoe UI';g.fillText('Henüz ölçüm yok',w/2+6,h*.45+4);return}
+ colors.forEach((col,j)=>{
+   let prev=-Infinity;g.strokeStyle=col;g.lineWidth=2.3;g.lineJoin='round';g.beginPath();
+   for(const o of pts){let v=o.values[j];if(v==null){prev=-Infinity;continue}
+     if(o.at-prev>350)g.moveTo(x(o.at-t),y(v));else g.lineTo(x(o.at-t),y(v));prev=o.at}
+   g.stroke()
+ })
+}
+$('csv').onclick=()=>{
+ let rows=['kaynak;ms;sira;imu_maskesi;yatis_deg;isaret_deg;orta_deg;komut;kalibrasyon'];
+ for(let {at,values,p} of hist)if(at>now()-60000)rows.push([mode==='demo'?'DEMO':p.role,p.t,p.seq,p.mask,...values.map(v=>v===null?'':v.toFixed(1).replace('.',',')),words[p.cmd],p.state].join(';'));
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='CDTP_'+(mode==='demo'?'DEMO_':'')+Date.now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+
+
+async function readUsb(port){
+ let reader=null,buf='',decoder=new TextDecoder();
+ try{
+   reader=port.readable.getReader();rd=reader;
+   while(dev===port){
+    let {value,done}=await reader.read();if(done)break;
+    buf+=decoder.decode(value,{stream:true});let lines=buf.split('\n');buf=lines.pop();if(buf.length>2048)buf='';
+    for(const line of lines){try{let p=JSON.parse(line);if(dev===port&&mode==='usb')feed(p)}catch{}}
+   }
+ }catch{}finally{
+   try{reader?.releaseLock()}catch{}rd=null;
+   try{await port.close()}catch{}
+   if(dev===port){dev=null;change('idle');detail='USB bağlantısı kapandı. Yeniden bağlanabilirsin.'}
+ }
+}
+async function drop(){
+ if(!dev)return;
+ dev=null;try{await rd?.cancel()}catch{}await task;task=null
+}
+async function post(path){
+ let r=await fetch('/'+path,{method:'POST',headers:{'X-CDTP':'27'}});if(!r.ok)throw Error('Port erişimi yok.')
+}
+async function send(ch){
+ if(mode==='demo'||f?.role!=='TX'||now()-last>360)return;
+ try{
+   if(mode==='host')await post(ch);
+   else if(dev){let w=dev.writable.getWriter();try{await w.write(new TextEncoder().encode(ch))}finally{w.releaseLock()}}
+   detail=''
+ }catch{detail='Kalibrasyon komutu iletilemedi. Bağlantıyı kontrol et.'}
+}
+$('usb').onclick=async()=>{
+ if(mode==='host'){change('idle');hostFrame=null;try{await post('birak')}catch{}detail='Port serbest. Canlı izlemek için USB ile bağlan.';return}
+ if(mode==='usb'){await drop();change('idle');return}
+ if(bridge&&hostFrame){change('host');feed(hostFrame);return}
+ if(bridge){change('host');return}
+ if(!navigator.serial){detail='Bu pencerede Web Serial yok. Dosyayı bilgisayarda Chrome veya Edge ile aç.';return}
+ let port;
+ try{
+   port=await navigator.serial.requestPort();await port.open({baudRate:115200});
+   try{await port.setSignals({dataTerminalReady:true,requestToSend:false})}catch{}
+   change('usb');dev=port;task=readUsb(port)
+ }catch(e){if(e.name!=='NotFoundError')detail='Port açılamadı. Arduino Seri Monitör ve aynı porta bağlı diğer pencereleri kapat.'}
+};
+$('demo').onclick=async()=>{
+ if(mode==='demo'){change('idle')}
+ else{if(mode==='usb')await drop();let release=mode==='host';change('demo');hostFrame=null;if(release)try{await post('birak')}catch{}}
+};
+$('help').onclick=$('how').onclick=()=>$('info').showModal();
+$('cal').onclick=()=>$('setup').showModal();$('no').onclick=()=>$('setup').close();
+$('yes').onclick=()=>{$('setup').close();send('K')};$('cancel').onclick=()=>send('X');
+async function poll(){
+ if(!bridge)return;
+ if(mode!=='host'){setTimeout(poll,250);return}
+ try{
+   let r=await fetch('/izle',{method:'POST',headers:{'X-CDTP':'27'},cache:'no-store',signal:AbortSignal.timeout(1000)});
+   if(!r.ok)throw Error();let s=await r.json();if(mode!=='host'){setTimeout(poll,250);return}bridgePort=s.port;hostFrame=valid(s.frame)?s.frame:null;
+   if(hostFrame){
+     
+     wasHere=true;
+     if(mode==='host'){detail='';feed(hostFrame)}
+   }else if(mode==='host')detail=bridgePort+' üzerinden eldiven verisi bekleniyor. USB kablosunu kontrol et veya Demo’yu aç.'
+ }catch{hostFrame=null;if(mode==='host')detail='Yerel bağlantı kapalı. Çevrimdışı HTML dosyasında USB ile bağlanabilirsin.'}
+ if(bridge)setTimeout(poll,mode==='host'?36:420)
+}
+let drawn=0,refreshed=0;
+function animate(t){
+ if(t-drawn>24){hand(now()-last<360?f:null,Math.min(150,t-drawn));drawn=t}
+ if(t-refreshed>65){paint();plot(t);refreshed=t}
+ requestAnimationFrame(animate)
+}
+change(location.hash==='#demo'?'demo':bridge&&location.hash==='#canli'?'host':'idle');
+if(bridge)poll();setInterval(()=>{if(mode==='demo')demoTick()},40);
+paint();requestAnimationFrame(animate);
+</script></body></html>

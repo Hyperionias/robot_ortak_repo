@@ -1,16 +1,36 @@
 TWIP ROBOT YAZILIMI - BIRLESIK SURUM VE YAPILACAKLAR
-Tarih: 23 Aralik 2026        Teslim: 25 Aralik 2026
+Tarih: 24 Aralik 2026        Teslim: 25 Aralik 2026
 
 BU DOSYAYI OKUYAN YAPAY ZEKAYA
 Bu dosya, ESP32 (esp32dev, PlatformIO, Arduino) ile calisan iki tekerlekli
 denge robotunun yazilimi icindir. Kullanici robotun yazilimini yazan kisidir.
 Birlikte verilen "twip_firmware" klasorunu temel al. Kullanicinin elindeki
 eski kopyayi temel ALMA: onda telefon uygulamasi baglantisi yoktur.
+cdtp_eldiven/Eldiven klasorundeki eldiven kodu SABITTIR, degistirme.
 Asagidaki isleri sirayla yaptir. Robotta denenmemis bir seye "dogrulandi" deme.
 
 
-1. NE OLDU?
------------
+0. 24 ARALIK: ROBOT ARTIK ELDIVENIN ALICISI
+-------------------------------------------
+Eldiven ekibi yeni bir eldiven verdi. Eskiden komutu bos bir ESP32-C3 aliyordu;
+artik onu robotun kendi ESP32'si aliyor ve robot dogrudan harekete geciyor.
+  - YENI DOSYA: src/glove_receiver.cpp / .h  (paket kontrolu ve yon karari)
+  - DEGISEN: src/wifi_link.cpp / .h, include/config.h (GloveConfig), types.h (yorum)
+  - Motor, denge, enkoder, yanasma ve uygulama protokolu DEGISMEDI.
+  - Eldiven tek bir MAC adresine yollar. Robot acilista o adresi alir
+    (48:F6:EE:11:5B:F0). Eldivene yeniden kod yuklemek GEREKMEZ.
+  - ESKI ALICI ESP'NIN FISI CEKILMELI. Acik kalirsa ayni adresli iki cihaz olur.
+  - Eski eldiven (coklayicili, "YOK" paketli) bu surumle calismaz.
+
+Hareketler (sag el, avuc asagi):
+  bilek asagi 30+ derece = ILERI      yalniz isaret 30+ derece = SOL
+  bilek yukari 30+ derece = GERI      yalniz orta 30+ derece   = SAG
+  duz el veya yumruk = DUR            250 ms paket gelmezse    = DUR
+Ayrinti: cdtp_eldiven/ENTEGRASYON.txt
+
+
+1. NE OLDU? (23 Aralik birlestirmesi)
+-------------------------------------
 Iki ayri surum vardi:
   - Robot ekibinin 23 Aralik surumu: motor/enkoder/denge degerleri guncel, ama
     telefon uygulamasi baglanamiyor (UDP yayini, imzasiz, farkli alan adlari).
@@ -24,7 +44,6 @@ Robot ekibinin surumunden ALINANLAR:
   - Anti-windup, referansi dondurarak durma (stopMove), yakala komutu (12 derece)
   - Otomatik yanasma: hareketsiz + 2 s oturmus + herhangi bir IR 100 ms
   - Yanasma adimlari 0.0006 m ve 0.0030 rad, CHG icin 50 ms filtre
-  - Eldivende YOK / SOLA / SAGA destegi, istege bagli eldiven MAC filtresi
 GitHub surumunden KALANLAR:
   - src/wifi_link.cpp: uygulama baglantisi, HMAC imza, ACK/NACK, eldiven alicisi
   - Olay telemetrisi, komut gecikmesi, RECOVERING bilgisi
@@ -35,23 +54,28 @@ Eski UDP yayini ve "TWIP-Robot" agi KALDIRILDI. Yeni ag adi: Robot_Grup27.
 
 2. NE TEST EDILDI, NE EDILMEDI?
 -------------------------------
-PC'de, sahte donanimla derlenip telefon uygulamasinin gercek cekirdegine
-baglandi. Gecenler: imzali telemetri, eldivenin 4 yon komutu, YOK ve DUR davranisi,
-eldiven kopunca durma, 1 m komutu, yakala, otomatik yanasma, sarj acilip kapanmasi,
-hata durumu, uygulama komutunun onayi, Gorev 2 hakemi (4/4).
+23 Aralik, PC'de sahte donanim + telefon uygulamasinin gercek cekirdegi:
+imzali telemetri, 1 m komutu, yakala, otomatik yanasma, sarj acilip kapanmasi,
+hata durumu, uygulama komutunun onayi, Gorev 2 hakemi (4/4). (Eski eldivenle.)
+
+24 Aralik:
+  - ESP32 icin gercek derleme BASARILI (espressif32@6.9.0), normal ve
+    BENCH_TEST_B14=1 modlarinda.
+  - Yeni eldiven karari, eldiven ekibinin Alici.ino kodu ile yan yana calistirildi:
+    3 milyon cevrimde (paket kaybi, bozuk paket, yeniden baslama dahil) ayni sonuc.
 
 TEST EDILMEDI:
-  - ESP32 icin gercek derleme (PlatformIO bu bilgisayarda yok)
+  - Karta yukleme, gercek eldivenle kablosuz baglanti, MAC adresinin alinmasi
+  - Eldiven + telefon ayni anda bagliyken calisma
   - Gercek robotta denge, motor yonu, enkoder yonu, IR ve sarj
   - Sahte donanim robotun fizigini taklit etmez; dengede durdugunu KANITLAMAZ.
 
 
 3. YAPILACAKLAR (SIRAYLA)
 -------------------------
-[ ] 3.1 Derle
-    twip_firmware klasorunde:  pio run
-    Hata cikarsa cikti metnini yapay zekaya ver. Kodda Arduino-ESP32 2.x ve 3.x
-    icin ayri dallar var; once platformio.ini'deki surumu degistirmeden dene.
+[ ] 3.1 Derle ve yukle
+    twip_firmware klasorunde:  pio run -t upload
+    platformio.ini'deki surumu degistirme; derleme bu surumle denendi.
 
 [ ] 3.2 Tezgah testi (TEKERLER HAVADA)
     include/config.h icinde BENCH_TEST_B14 degerini 1 yap ve yukle.
@@ -90,14 +114,27 @@ TEST EDILMEDI:
     - Sonra ENABLE_VBAT_ADC 1. Sinirlar 9.6 V = %0, 12.6 V = %100 (3S Li-ion);
       batarya farkliysa VBAT_MIN_V / VBAT_MAX_V degisir.
 
-[ ] 3.7 Eldivende bos el (KARAR GEREKLI; dosya: cdtp_eldiven/eldiven_3imu)
-    Eldiven bos elde "DUR" yolluyor. Jest erken birakilirsa hareket yarida kalir.
-    Robot artik "YOK" paketini anliyor: YOK gelince suren hareket kesilmez.
-    Secenek A: Kodu degistirme. Jesti hareket bitene kadar tut
-               (0.5 m icin yaklasik 2.5 s, donus icin 1.5 s).
-    Secenek B: Eldiven bos elde "YOK" yollasin, "DUR" ayri bir jest olsun.
-               B secilirse acik el robotu artik DURDURMAZ; DUR jesti sart.
-    Teslime cok az kaldigi icin once A denenmeli.
+[ ] 3.7 Eldiven baglantisi (ONCE MOTOR BESLEMESI KAPALI, yalniz USB)
+    a) Eski alici ESP'nin fisini cek.
+    b) Robotu ac, seri portu izle (115200). Acilista su satir gorunmeli:
+         ELDIVEN ALICI: hazir | STA MAC 48:F6:EE:11:5B:F0
+       "HATA" yazarsa ya da adres farkliysa eldiven calismaz; bana bildir.
+    c) Eldiveni ac, elini duz tut. 1 sn'de bir gelen durum satirinda GLV:1
+       olmali. GLV:0 ise: eldiven kapali / kalibrasyonsuz / bir IMU arizali.
+    d) Eldiveni kapat: GLV en gec 1-2 sn icinde 0 olmali.
+    e) Motor beslemesi acik, robot dengede ve elle korunurken 4 yonu dene.
+       Yalniz BALANCE durumunda hareket eder; diger durumlarda komut yok sayilir.
+    f) Hareket ederken eldiveni kapat: robot durmali, denge surmeli.
+    g) Telefon uygulamasi bagliyken e ve f adimlarini tekrarla.
+    BILINMESI GEREKENLER:
+    - Her jest TEK hareket yapar (0.5 m veya 90 derece). Tekrar icin eli duzelt.
+    - Jesti hareket bitene kadar tut (0.5 m ~2.5 s, donus ~1.5 s). Erken
+      birakilirsa DUR gelir, robot yarida durur. Aci 30 derece sinirinda
+      titrerse hareket kesilip bastan baslar; jesti belirgin yap.
+    - Yumruk yaparken bir parmak 50 dereceyi once gecerse cok kisa SOL/SAG
+      gelebilir (eldiven ekibinin kuralindan). Robotta belirgin mi, bak.
+    - Istasyona yaklasinca eli duzelt. Jest tutulurken yanasma baslarsa, eli
+      duzeltmek DUR yollar ve yanasmayi iptal eder.
 
 [ ] 3.8 Gorev 1'de 1 m surus (KARAR GEREKLI)
     Eldiven 0.5 m surer, Gorev 1 yaklasik 1 m ister. 1 m komutu simdilik yalniz
@@ -124,7 +161,9 @@ TEST EDILMEDI:
 ----------
   - src/wifi_link.cpp icindeki alan adlari, port, imza ve paket yapisi:
     telefon uygulamasi birebir bunlari bekler.
-  - Eldiven paketi: komut[8], aci[3], aktif, sayac; ESP-NOW kanal 1.
+  - cdtp_eldiven/Eldiven: eldiven ekibinin kodu, sabit.
+  - src/glove_receiver.* ve config.h GloveConfig: eldivenle birebir uyumlu olmali.
+  - Wi-Fi / ESP-NOW kanali 1 kalmali.
   - CHG gostergesini yazilimla yakma; sartname donanim istiyor.
   - Final basladiktan sonra kod ve parametre degistirilemez.
 
@@ -135,4 +174,5 @@ TEST EDILMEDI:
   - Sol enkoder yonu dogru mu, olculen en dusuk donme voltaji kac
   - Robot kac saniye dengede kaldi; f, g, l komutlarinda olculen mesafe ve aci
   - config.h'ta degistirilen her deger (eski -> yeni)
-  - 3.6, 3.7 ve 3.8 icin verilen kararlar
+  - 3.7: "ELDIVEN ALICI" satiri, GLV degeri, 4 yon ve kopma sonucu
+  - 3.6 ve 3.8 icin verilen kararlar
