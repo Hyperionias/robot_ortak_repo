@@ -22,8 +22,11 @@ HAREKETLER (sağ el, avuç aşağı)
   Açılışta ve yumruktan sonra eli 0,2 sn düz tutun.
 
 ELDİVEN_PANEL.HTML
-  DİKKAT: Şu an yalnız Demo modu çalışır. Panel eski seri biçimi (v:2) bekler,
-  güncel eldiven v:3 yollar. Paneldeki hareket açıklamaları da eski sürüme aittir.
+  Eldiveni USB ile izleme ve kalibrasyon. Bilgisayarda Chrome veya Edge ile açın,
+  "USB ile bağlan"a basın. Arduino Seri Monitör kapalı olmalı.
+  Gösterilen komut, robotun uygulayacağı 50° önceliğini de içerir.
+  Kalibrasyon karttaki kaydı değiştirir; çalışan eldivende gerekmez.
+  Kart robota değil, bilgisayara bağlanan ELDİVEN kartıdır.
 
 eski/
   Önceki eldiven (TCA9548A çoklayıcılı) ve arayüzleri. Güncel robotla ÇALIŞMAZ.

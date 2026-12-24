@@ -17,17 +17,17 @@ dialog{border:1px solid var(--line);border-radius:17px;max-width:min(520px,92vw)
 <nav><span class="tag idle" id="status">BAĞLI DEĞİL</span><button id="demo">Demo</button><button class="primary" id="usb">USB ile bağlan</button><button id="help" title="Bağlantı ve hareketler" aria-label="Yardım">?</button></nav></header>
 <div id="guide" hidden><b id="guideTitle"></b><span id="guideText"></span></div>
 <div class="grid">
-<section class="panel hand"><div class="row"><h2>Sağ el modeli</h2><div class="view"><button id="v3" class="active">3B</button><button id="top">Üst</button><button id="side">Yan</button></div></div><canvas id="model" aria-label="İşaret ve orta parmak bükülmesi ile el yatışı"></canvas><p class="caption">Döndürmek için sürükle. Gri parmaklarda sensör yok.</p></section>
+<section class="panel hand"><div class="row"><h2>Sağ el modeli</h2><div class="view"><button id="v3" class="active">3B</button><button id="top">Üst</button><button id="side">Yan</button></div></div><canvas id="model" aria-label="İşaret ve orta parmak bükülmesi ile bilek eğimi"></canvas><p class="caption">Döndürmek için sürükle. Gri parmaklarda sensör yok.</p></section>
 <div class="stack">
 <section class="panel command"><div class="symbol"><svg width="37" height="37" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path id="glyph"/></svg></div><div><div class="label" id="cmdTitle">ELDİVEN KOMUTU</div><h2 id="cmd">DUR</h2><p id="why">Ölçüm bekleniyor.</p></div></section>
 <section class="panel readouts"><div class="row"><h2>Sensörler</h2><small class="mono" id="count">0 / 3</small></div><div id="sensors" style="display:contents"></div>
 <div class="action"><small id="calstate">Kalibrasyon için eldiveni bağla.</small><button id="cal" disabled>Kalibre et</button><button hidden id="cancel">İptal</button></div></section>
 </div></div>
 <section id="demoBar" class="panel" hidden><small>Demo hareketleri</small><button id="auto" class="active">Otomatik</button><button data-pose="0">Dur</button><button data-pose="1">İleri</button><button data-pose="2">Geri</button><button data-pose="3">Sol</button><button data-pose="4">Sağ</button></section>
-<section class="chart panel"><div class="row"><div class="right"><h2>Açı geçmişi</h2><small>Son 10 sn</small></div><div class="key"><span><i class="dot a"></i>El yatışı</span><span><i class="dot b"></i>İşaret</span><span><i class="dot c"></i>Orta</span><button id="csv" class="link">CSV indir ↓</button></div></div><canvas id="plot" aria-label="Son 10 saniyenin ölçülen açı grafiği"></canvas></section>
+<section class="chart panel"><div class="row"><div class="right"><h2>Açı geçmişi</h2><small>Son 10 sn</small></div><div class="key"><span><i class="dot a"></i>Bilek eğimi</span><span><i class="dot b"></i>İşaret</span><span><i class="dot c"></i>Orta</span><button id="csv" class="link">CSV indir ↓</button></div></div><canvas id="plot" aria-label="Son 10 saniyenin ölçülen açı grafiği"></canvas></section>
 <footer><span id="foot">USB · 115200 baud &nbsp; / &nbsp; 3 ayrı I²C hattı</span><span id="rate"></span><button id="how">Bağlantı ve hareketler ↗</button></footer>
-<dialog id="info"><h2>Bağlantı ve hareketler</h2><p>Bilgisayarda Chrome veya Edge ile aç. Arduino Seri Monitör kapalıyken <b>USB ile bağlan</b> üzerinden kartı seç. Kartla USB kullanırken harici 5 V beslemeyi ayır.</p><p class="note"><b>SDA / SCL sırasıyla</b><br>IMU 1 · El sırtı · GPIO4 / GPIO5<br>IMU 2 · İşaret · GPIO6 / GPIO7<br>IMU 3 · Orta · GPIO0 / GPIO1<br><br>VCC → 3V3, GND ve AD0 → GND. Her sensörün saat ve veri hatları ayrı kalır. Üç I²C adresi de 0x68. Kimlik 0x70 veya 0x68 olabilir.</p><p>Sağ elini avuç aşağı tut. Her yön değişiminden önce iki parmağını açıp elini en az 0,2 saniye düz tut.</p><ul><li><b>DUR</b> — El düz, iki parmak açık.</li><li><b>İLERİ</b> — Yalnız orta parmak bükülü.</li><li><b>GERİ</b> — İki parmak da kökten bükülü.</li><li><b>SOL / SAĞ</b> — Parmaklar açıkken ilgili kenarı 25–50° indir.</li></ul><p>Görseldeki eklem dağılımı tahminidir. Her parmakta tek sensör olduğu için uç eklemler ayrı ölçülmez. Demo düğmeleri robota komut göndermez. CSV en son 60 saniyeyi içerir.</p><div class="row"><span></span><button class="primary" onclick="this.closest('dialog').close()">Anladım</button></div></dialog>
-<dialog id="setup"><h2>İki pozla kalibrasyon</h2><p>Motorlar devre dışıyken eldiveni tak. Kartların +X oku sağa, +Z yönü el sırtından dışarı baksın.</p><ol><li><b>Elini aç.</b> El sırtını yatay tut ve parmaklarını düz uzat.</li><li><b>Yumruk yap.</b> El sırtını oynatmadan işaret ve orta parmağı kökten en az 35° bük.</li></ol><p class="note">Her poz için 4 saniye hazırlık, 1 saniye ölçüm var. Başarılı sonuç karta kaydedilir. Kalibrasyon sırasında komut DUR olur.</p><div class="row"><button id="no">Vazgeç</button><button class="primary" id="yes">Başlat</button></div></dialog>
+<dialog id="info"><h2>Bağlantı ve hareketler</h2><p>Bilgisayarda Chrome veya Edge ile aç. Arduino Seri Monitör kapalıyken <b>USB ile bağlan</b> üzerinden kartı seç. Kartla USB kullanırken harici 5 V beslemeyi ayır.</p><p class="note"><b>SDA / SCL sırasıyla</b><br>IMU 1 · El sırtı · GPIO4 / GPIO5<br>IMU 2 · İşaret · GPIO6 / GPIO7<br>IMU 3 · Orta · GPIO0 / GPIO1<br><br>VCC → 3V3, GND ve AD0 → GND. Her sensörün saat ve veri hatları ayrı kalır. Üç I²C adresi de 0x68. Kimlik 0x70 veya 0x68 olabilir.</p><p>Sağ elini avuç aşağı tut. Açılışta ve yumruktan sonra elini en az 0,2 saniye düz tut.</p><ul><li><b>DUR</b> — El düz ya da yumruk.</li><li><b>İLERİ</b> — Parmaklar açık, bilek 30° veya daha fazla aşağı.</li><li><b>GERİ</b> — Parmaklar açık, bilek 30° veya daha fazla yukarı.</li><li><b>SOL</b> — Yalnız işaret parmağı 30° veya daha fazla bükülü.</li><li><b>SAĞ</b> — Yalnız orta parmak 30° veya daha fazla bükülü.</li></ul><p><b>50° önceliği:</b> Bir parmak 50° olursa bilek ne yaparsa yapsın o yön seçilir. İkisi de 50° ise büyük açı kazanır. Bu kuralı robot uygular; panel aynı hesabı gösterir.</p><p>Görseldeki eklem dağılımı tahminidir. Her parmakta tek sensör olduğu için uç eklemler ayrı ölçülmez. Demo düğmeleri robota komut göndermez. CSV en son 60 saniyeyi içerir.</p><div class="row"><span></span><button class="primary" onclick="this.closest('dialog').close()">Anladım</button></div></dialog>
+<dialog id="setup"><h2>Kalibrasyon</h2><p class="note"><b>Çalışan eldivende gerekmez.</b> Yeni kayıt, karttaki kalibrasyonun yerine geçer ve geri alınamaz.</p><p>Motorlar devre dışıyken eldiveni tak ve el sırtını yatay tut.</p><ol><li><b>Açık el ve yumruk.</b> Önce iki parmağını düz uzat, sonra el sırtını oynatmadan yumruk yap. Bu kayıt eski ileri yönünü siler.</li><li><b>İleri yönü.</b> Parmaklar açıkken elini bilekten 20–55° aşağı eğ.</li></ol><p class="note">Her poz için 5 saniye hazırlık, 1,25 saniye ölçüm var. Kalibrasyon sırasında komut DUR olur.</p><div class="row"><button id="no">Vazgeç</button><span class="right"><button id="dir">2 · İleri yönü</button><button class="primary" id="yes">1 · Açık el ve yumruk</button></span></div></dialog>
 <script>
 'use strict';
 const $=s=>document.getElementById(s),clamp=(v,l,h)=>Math.min(h,Math.max(l,v)),colors=['#456ece','#008875','#d9602d'],names=['El sırtı','İşaret parmağı','Orta parmak'];
@@ -37,7 +37,7 @@ function sensorSorunu(p,j){
  const e=p?.err?.[j];
  return (hataMetni[e]||'Ölçüm yok')+(e===3?' ('+hex(p.id?.[j]||0)+')':'');
 }
-const words=['DUR','İLERİ','GERİ','SOL','SAĞ'],explain=['El yatay, iki parmak açık.','İşaret açık, orta parmak bükülü.','İşaret ve orta parmak bükülü.','İki parmak açık, sol kenar aşağıda.','İki parmak açık, sağ kenar aşağıda.'];
+const words=['DUR','İLERİ','GERİ','SOL','SAĞ'],explain=['El düz, iki parmak açık.','Bilek aşağı eğik.','Bilek yukarı eğik.','İşaret parmağı bükülü.','Orta parmak bükülü.'];
 const glyphs=['M11 11H29V29H11Z','M20 33V7M9 18L20 7L31 18','M20 7V33M9 22L20 33L31 22','M33 20H7M18 9L7 20L18 31','M7 20H33M22 9L33 20L22 31'];
 for(let j=0;j<3;j++)$('sensors').insertAdjacentHTML('beforeend','<div class="sensor off" id="s'+j+'" style="color:'+colors[j]+'"><span class="ch">IMU '+(j+1)+'</span><div><b>'+names[j]+'</b><small id="desc'+j+'">Veri yok</small><small id="io'+j+'">SDA / SCL · '+pins[j]+'</small><div class="track"><i id="bar'+j+'"></i></div></div><strong id="val'+j+'">—</strong></div>');
 
@@ -60,7 +60,7 @@ function hand(f,dt){
  const [g,w,h]=surface(M),S=Math.min(w/310,h/244),cx=w*.52,cy=h*.48;
  const goals=f?[f.mask&1?f.bank:0,f.mask&1?f.pitch:0,(f.mask&3)==3?f.i:0,(f.mask&5)==5?f.m:0]:[0,0,0,0];
  shown=shown.map((v,j)=>mix(v,goals[j],1-Math.exp(-dt/52)));
- const a=az+shown[0]*D, b=el-clamp(shown[1],-65,65)*D;
+ const a=az+shown[0]*D, b=el-clamp(shown[1],-85,85)*D;
  const view=([x,y,z])=>{
    const u=y*cos(b)-z*sin(b),v=y*sin(b)+z*cos(b);
    const X=x*cos(a)+v*sin(a), Z=v*cos(a)-x*sin(a),k=620/(620-Z);
@@ -140,20 +140,30 @@ let detail='',bridge=location.origin==='http://127.0.0.1:8273',bridgePort='',hos
 let pose=-1,start=performance.now(),vals=[0,0,0],frameNo=0;
 const now=()=>performance.now(), text=(s,t)=>{if($(s).textContent!==t)$(s).textContent=t};
 function change(m){mode=m;f=null;last=-Infinity;hist=[];detail='';start=now();frameNo=0;shown=[0,0,0,0];pose=-1;vals=[0,0,0];$('demoBar').hidden=m!=='demo';highlight()}
-function valid(p){return p&&p.v===2&&['TX','RX'].includes(p.role)&&['t','seq','mask','state','cmd','bank','pitch','ip','mp','i','m','mux','radio','ready','left','link'].every(k=>Number.isFinite(p[k]))&&Number.isInteger(p.cmd)&&p.cmd>=0&&p.cmd<5&&p.mask>=0&&p.mask<=7}
+// Alici/Oncelik.h ile aynı kural. Robot da bunu uygular (twip_firmware/src/glove_receiver.cpp).
+function karar(p){
+ const ok=p.v===3&&p.link!==0&&p.state===5&&p.mask===7&&!!p.mux&&(p.ref===5||p.ref===6),yumruk=p.ip>=60&&p.mp>=60;
+ if(p.role==='RX')return {cmd:p.cmd,oncelik:p.priority===1,yumruk};
+ const i=Math.round(p.i*10),m=Math.round(p.m*10),e=Math.round(p.pitch*10);
+ if(!ok||yumruk)return {cmd:0,oncelik:false,yumruk};
+ if(i>=500||m>=500)return {cmd:i>=m?3:4,oncelik:true,yumruk};
+ if(Math.abs(e)>=500&&Math.abs(e)<=900)return {cmd:e>0?1:2,oncelik:true,yumruk};
+ return {cmd:p.ready?p.cmd:0,oncelik:false,yumruk};
+}
+function valid(p){return p&&(p.v===3||p.v===2)&&['TX','RX'].includes(p.role)&&['t','seq','mask','state','cmd','bank','pitch','ip','mp','i','m','mux','radio','ready','left','link'].every(k=>Number.isFinite(p[k]))&&Number.isInteger(p.cmd)&&p.cmd>=0&&p.cmd<5&&p.mask>=0&&p.mask<=7}
 function feed(p){
  if(!valid(p))return;
  if(f&&f.seq===p.seq&&f.t===p.t&&!(p.role==='RX'&&!p.link))return;
  f=p;last=now();
- hist.push({at:last,values:[p.mask&1?p.bank:null,(p.mask&3)===3?p.i:null,(p.mask&5)===5?p.m:null],p});
+ hist.push({at:last,values:[p.mask&1?p.pitch:null,(p.mask&3)===3?p.i:null,(p.mask&5)===5?p.m:null],p});
  while(hist.length&&(hist[0].at<last-60000||hist.length>3500))hist.shift()
 }
 function demoTick(){
- const t=(now()-start)/1000,stage=Math.floor(t/3.6)%4,j=pose>=0?pose:(t%3.6<.9?0:[1,3,2,4][stage]),targets=[[0,0,0],[0,0,77],[0,73,79],[-36,0,0],[36,0,0]][j];
+ const t=(now()-start)/1000,stage=Math.floor(t/3.6)%4,j=pose>=0?pose:(t%3.6<.9?0:[1,3,2,4][stage]),targets=[[0,0,0],[42,0,0],[-42,0,0],[0,44,0],[0,0,44]][j];
  vals=vals.map((v,i)=>mix(v,targets[i],.22));
- let [bank,i,m]=vals;bank+=sin(4*t)*.65;i+=1+sin(t*3)*.7;m+=1+sin(t*4.6)*.8;
+ let [pitch,i,m]=vals;pitch+=sin(4*t)*.65;i+=1+sin(t*3)*.7;m+=1+sin(t*4.6)*.8;
  let settled=vals.every((v,k)=>Math.abs(v-targets[k])<4);
- feed({v:2,t:Math.floor(t*1000),seq:++frameNo,role:'TX',link:-1,mask:7,mux:1,state:5,cmd:settled?j:0,ready:1,radio:0,left:0,bank,pitch:sin(t)*1.2,i,m,ip:Math.min(100,Math.round(i*1.28)),mp:Math.min(100,Math.round(m*1.24))})
+ feed({v:3,ref:5,down:1,direct:1,t:Math.floor(t*1000),seq:++frameNo,role:'TX',link:-1,mask:7,mux:1,state:5,cmd:settled?j:0,ready:1,radio:0,left:0,bank:sin(t)*1.2,pitch,i,m,ip:Math.min(100,Math.round(i/1.345)),mp:Math.min(100,Math.round(m/1.195))})
 }
 function highlight(){
  $('auto').classList.toggle('active',pose<0);
@@ -164,40 +174,43 @@ document.querySelectorAll('[data-pose]').forEach(el=>el.onclick=()=>{pose=+el.da
 function notice(a='',b='',good=false){$('guide').hidden=!a;$('guide').className=good?'ok':'';text('guideTitle',a);text('guideText',b)}
 function paint(){
  const d=mode==='demo', src=mode==='host',live=src||mode==='usb',p=now()-last<360?f:null;
- const rx=p?.role==='RX',lost=rx&&!p.link,mask=p?.mask||0,old=p&&!d&&!rx&&p.direct!==1,ok=mask===7&&!lost&&!old&&!!p?.mux,cal=p&&p.state>=1&&p.state<=4,ready=ok&&p.state===5;
- const n=[1,2,4].filter(v=>v&mask).length,c=ready&&p.ready?p.cmd:0;
+ const rx=p?.role==='RX',lost=rx&&!p.link,mask=p?.mask||0,old=p&&!d&&(p.v!==3||!rx&&p.direct!==1),ok=mask===7&&!lost&&!old&&!!p?.mux,cal=p&&(p.state>=1&&p.state<=4||p.state===9||p.state===10),ready=ok&&p.state===5;
+ const n=[1,2,4].filter(v=>v&mask).length,k=ready?karar(p):null,c=k?k.cmd:0;
  text('status',d?'DEMO':live&&p?(src?bridgePort:'USB')+(rx?' · ALICI':' · CANLI'):live?'BEKLENİYOR':'BAĞLI DEĞİL');
  $('status').className='tag '+(d?'warn':p?'':'idle');
  text('demo',d?'Demodan çık':'Demo');
  text('usb',live?'Bağlantıyı kes':bridge&&hostFrame?'Canlıya dön':'USB ile bağlan');
  $('demo').disabled=mode==='usb'&&!p;
  text('cmdTitle',d?'DEMO KOMUTU':rx?'ALICI HEDEFİ':'ELDİVEN KOMUTU');text('cmd',words[c]);$('glyph').setAttribute('d',glyphs[c]);
- let why=!p?'Yeni ölçüm bekleniyor.':lost?'Kablosuz bağlantı yok.':!ok?'Üç geçerli sensör ölçümü gerekiyor.':cal?'Kalibrasyon sürüyor.':!ready?'Hareket için kalibrasyon gerekiyor.':!p.ready?'İki parmağını aç ve elini düz tut.':!c&&(Math.abs(p.bank)>12||p.ip>25||p.mp>25||Math.abs(p.pitch)>12)?'Hareket geçişi veya tanımsız poz.':explain[c];
+ let why=!p?'Yeni ölçüm bekleniyor.':lost?'Kablosuz bağlantı yok.':!ok?'Üç geçerli sensör ölçümü gerekiyor.':cal?'Kalibrasyon sürüyor.':!ready?'Hareket için kalibrasyon gerekiyor.':k.yumruk?'Yumruk: robot durur.':k.oncelik?explain[c]+' 50° önceliği etkin.':!p.ready?'İki parmağını aç ve elini düz tut.':!c&&(p.i>12||p.m>12||Math.abs(p.bank)>12||Math.abs(p.pitch)>12)?'Hareket geçişi veya tanımsız poz.':explain[c];
  text('why',why);text('count',d?'3 / 3 · DEMO':n+' / 3 · IMU');
  if(detail)notice('Bağlantı',detail);
  else if(d)notice('Simülasyon',hostFrame?'Örnek hareketler gösteriliyor. Canlı ölçüm için “Canlıya dön”e bas.':'Bu hareketler örnektir. Robota komut gönderilmez.');
  else if(!p)notice(live?'Veri bekleniyor':'Başlangıç',live?'Kartı, USB kablosunu ve seri bağlantıyı kontrol et.':'Eldiveni USB ile bağla veya örnek hareketleri izlemek için Demo’yu aç.');
  else if(lost)notice('Sinyal yok','Alıcıya geçerli paket gelmiyor. Eldiven beslemesini, kanalını ve verici adresini kontrol et.');
- else if(old)notice('Eski yazılım','Elindeki kart doğrudan bağlantı sürümünü bildirmiyor. Doğrudan 3 IMU sürümünü yükle.');
+ else if(old)notice('Eski yazılım','Kart güncel eldiven sürümünü (v3) bildirmiyor. cdtp_eldiven/Eldiven klasöründeki kodu yükle.');
  else if(!ok)notice('Sensör kontrolü',names.map((name,j)=>mask&(1<<j)?'':name+' (SDA / SCL '+pins[j]+') · '+sensorSorunu(p,j)).filter(Boolean).join('   /   ')||'Hat denetimini kontrol et.');
+ else if(cal&&p.state>=9)notice(p.state===9?'İleri yönü · Elini aşağı eğ':'İleri yönü · Sabit tut',p.state===9?'Ölçüme '+p.left+' sn kaldı. Parmaklar açık, bilek 20–55° aşağı.':'Ölçülüyor, hareket etme.',true);
  else if(cal)notice(['','1 / 2 · Elini aç','1 / 2 · Sabit tut','2 / 2 · Yumruk yap','2 / 2 · Sabit tut'][p.state],p.state%2?'Ölçüme '+p.left+' sn kaldı. El sırtın yatay kalsın.':'Ölçülüyor, hareket etme.',true);
- else if(p.state===6)notice('Pozları yeniden dene','Elini sabit tut. İki parmak kökten en az 35° bükülmeli. El sırtı 12°’den fazla oynamamalı.');
+ else if(p.state===6)notice('Pozları yeniden dene','Elini sabit tut. Yumrukta parmaklar en az 35° bükülmeli, el sırtı 12°’den fazla oynamamalı. İleri yönünde bilek 20–55° aşağı eğilmeli ve önce açık el kayıtlı olmalı.');
  else if(p.state===7)notice('Kayıt hatası','Kalibrasyon kart belleğine yazılamadı. Yeniden dene.');
+ else if(p.state===8)notice('Yumruk kaydı eksik','Açık el kayıtlı. Kalibre et düğmesinden açık el ve yumruk adımını tamamla.');
  else if(!ready&&!rx&&p.z?.[0]<.70)notice('El sırtını düz tut','Avuç aşağıyken el sırtı modülünün +Z yönü yukarı bakmalı. Düzeltip kalibrasyonu başlat.');
  else if(!ready)notice('İlk kullanım',rx?'Kalibrasyonu doğrudan eldivenin USB bağlantısı üzerinden yap.':'Elini düz tut ve Kalibre et düğmesine bas. Kalibrasyona kadar açı ve yüzdeler yaklaşık değerlerdir.',true);
  else if(!p.radio)notice('Kablosuz iletişim','ESP-NOW gönderimi hazır değil. USB verisi izlenebilir.');
+ else if(!rx&&p.ref===6&&!p.down)notice('İleri yönü kayıtlı değil','Sensörün kendi ekseni kullanılıyor. İleri ve geri ters ya da çapraz ise Kalibre et içinden 2. adımı yap.',true);
  else notice();
  for(let j=0;j<3;j++){
-   let good=!!(mask&(1<<j)),v=p?[p.bank,p.i,p.m][j]:0,viz=good&&(mask&1),pc=p?[Math.abs(p.bank)/.6,p.ip,p.mp][j]:0;
+   let good=!!(mask&(1<<j)),v=p?[p.pitch,p.i,p.m][j]:0,viz=good&&(mask&1),pc=p?[Math.abs(p.pitch)/.9,p.ip,p.mp][j]:0;
    $('s'+j).classList.toggle('off',!viz);text('val'+j,viz?(v>=.5&&j===0?'+':'')+Math.round(v)+'°':'—');
-   text('desc'+j,!good?(p?sensorSorunu(p,j):'Veri yok'):!viz?'Referans yok':j?(pc<=25?'Açık':pc>=65?'Bükülü':'Kısmen bükülü')+' · %'+pc:(v< -12?'Sol':v>12?'Sağ':'Yatay')+' · Öne eğim '+Math.round(p.pitch)+'°');
+   text('desc'+j,!good?(p?sensorSorunu(p,j):'Veri yok'):!viz?'Referans yok':j?(v>=50?'Bükülü · 50° önceliği':v>=30?'Bükülü':v>12?'Kısmen bükülü':'Açık')+' · %'+pc:(v>12?'Aşağı':v< -12?'Yukarı':'Düz')+' · Yana yatış '+Math.round(p.bank)+'°');
    let meta='SDA / SCL · '+pins[j];
    if(p?.direct===1 && p?.id?.[j])meta+=' · ID '+hex(p.id[j]);
    if(good&&p?.direct===1&&Number.isFinite(p?.g?.[j]))meta+=' · '+p.g[j].toFixed(2).replace('.',',')+' g';
    text('io'+j,meta);
    $('bar'+j).style.width=clamp(pc,0,100)+'%'
  }
- $('cancel').hidden=!(p&&!d&&!rx&&(cal||p.state>=6));$('cal').hidden=!!cal;
+ $('cancel').hidden=!(p&&!d&&!rx&&(cal||p.state===6||p.state===7));$('cal').hidden=!!cal;
  $('cal').disabled=d||!ok||rx||!live;
  text('calstate',d?'Örnek sensör verisi':!p?'Kalibrasyon için kartı bağla.':rx?'Alıcı · Yalnız izleme':!ok?'Üç sensör bekleniyor.':cal?'Ölçüm sırasında sabit tut.':ready?'Kalibrasyon kayıtlı.':'Kalibrasyon gerekli.');
  text('foot',d?'Demo · Gerçek donanımdan bağımsız':!p?'ESP32-C3 · USB 115200 baud':'USB 115200 · '+(old?'Önceki sürüm':rx?'Alıcı':n+'/3 doğrudan I²C')+' · '+(rx?(p.link?'ESP-NOW alındı':'Paket yok'):(p.radio?'ESP-NOW gönderimi açık':'Radyo hatası')));
@@ -219,8 +232,8 @@ function plot(t){
  })
 }
 $('csv').onclick=()=>{
- let rows=['kaynak;ms;sira;imu_maskesi;yatis_deg;isaret_deg;orta_deg;komut;kalibrasyon'];
- for(let {at,values,p} of hist)if(at>now()-60000)rows.push([mode==='demo'?'DEMO':p.role,p.t,p.seq,p.mask,...values.map(v=>v===null?'':v.toFixed(1).replace('.',',')),words[p.cmd],p.state].join(';'));
+ let rows=['kaynak;ms;sira;imu_maskesi;bilek_egim_deg;isaret_deg;orta_deg;yana_yatis_deg;komut;oncelik50;kalibrasyon'];
+ for(let {at,values,p} of hist)if(at>now()-60000)rows.push([mode==='demo'?'DEMO':p.role,p.t,p.seq,p.mask,...values.map(v=>v===null?'':v.toFixed(1).replace('.',',')),p.mask&1?p.bank.toFixed(1).replace('.',','):'',words[karar(p).cmd],+karar(p).oncelik,p.state].join(';'));
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='CDTP_'+(mode==='demo'?'DEMO_':'')+Date.now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 };
 
@@ -274,7 +287,7 @@ $('demo').onclick=async()=>{
 };
 $('help').onclick=$('how').onclick=()=>$('info').showModal();
 $('cal').onclick=()=>$('setup').showModal();$('no').onclick=()=>$('setup').close();
-$('yes').onclick=()=>{$('setup').close();send('K')};$('cancel').onclick=()=>send('X');
+$('yes').onclick=()=>{$('setup').close();send('K')};$('dir').onclick=()=>{$('setup').close();send('D')};$('cancel').onclick=()=>send('X');
 async function poll(){
  if(!bridge)return;
  if(mode!=='host'){setTimeout(poll,250);return}
