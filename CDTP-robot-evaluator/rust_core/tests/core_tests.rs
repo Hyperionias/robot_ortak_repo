@@ -9,6 +9,7 @@ use kornia_apriltag::family::TagFamily;
 use serde_json::{Map, Value};
 
 use robot_core::arbiter::MissionArbiter;
+use robot_core::ffi::{ConnectionMode, RobotCoreEngine};
 use robot_core::models::{
     EvaluationReport, MissionType, MotionClassification, RobotState, RobotTelemetry, TestResult, WifiTransportProtocol,
 };
@@ -1089,4 +1090,27 @@ fn test_22_g2_ignores_command_label_left_from_before_the_test() {
     }
     let r = arbiter.stop_mission();
     assert!(r.summary_notes.contains("0/4"), "{}", r.summary_notes);
+}
+
+#[test]
+fn test_23_live_distance_starts_at_zero_and_simulation_at_its_start_point() {
+    let mut e = RobotCoreEngine::new(None, None, true).unwrap();
+    let measure = |e: &mut RobotCoreEngine, x: f64| {
+        e.process_incoming_telemetry(tel(1000, 0.0, RobotState::Balancing, x), 0.0);
+        e.vision.latest_pose.as_ref().unwrap().displacement_meters
+    };
+    // Canlı robot: 0.90 m ileri gitmek 0.75 m değil 0.90 m ölçülür
+    assert_eq!(measure(&mut e, 0.0), 0.0);
+    assert_eq!(measure(&mut e, 0.9), 0.9);
+    // Uygulama içi simülasyon 0.15 m'den başlar
+    e.set_mode(ConnectionMode::MockSimulation);
+    assert_eq!(measure(&mut e, 0.15), 0.0);
+    // Simülasyondan canlıya dönünce yine 0
+    e.set_mode(ConnectionMode::LiveWebSocket);
+    assert_eq!(measure(&mut e, 0.0), 0.0);
+    // Kullanıcının ayarladığı başlangıç yeniden bağlanınca korunur
+    measure(&mut e, 0.5);
+    e.vision.reset_origin(None, None);
+    e.set_mode(ConnectionMode::LiveWebSocket);
+    assert_eq!(measure(&mut e, 1.5), 1.0);
 }

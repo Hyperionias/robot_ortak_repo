@@ -11,6 +11,9 @@ class CameraViewWidget extends StatelessWidget {
   final bool isRecording;
   final bool isConnected;
   final double height;
+
+  /// Başlangıç işaretinin yeri (m): canlı robotta 0, uygulama içi simülasyonda 0.15.
+  final double startX;
   final VoidCallback? onResetOrigin;
 
   const CameraViewWidget({
@@ -19,6 +22,7 @@ class CameraViewWidget extends StatelessWidget {
     this.isRecording = false,
     this.isConnected = true,
     this.height = 215,
+    this.startX = 0.0,
     this.onResetOrigin,
   });
 
@@ -56,6 +60,7 @@ class CameraViewWidget extends StatelessWidget {
                 painter: _CameraVisionOverlayPainter(
                   pose: pose,
                   isConnected: isConnected,
+                  startWorldX: startX,
                 ),
               ),
             ),
@@ -303,10 +308,12 @@ class CameraViewWidget extends StatelessWidget {
 class _CameraVisionOverlayPainter extends CustomPainter {
   final VisionPoseEstimate pose;
   final bool isConnected;
+  final double startWorldX;
 
   _CameraVisionOverlayPainter({
     required this.pose,
     this.isConnected = true,
+    this.startWorldX = 0.0,
   });
 
   @override
@@ -371,7 +378,7 @@ class _CameraVisionOverlayPainter extends CustomPainter {
     _drawLabel(canvas, '1.2m', Offset(x12 - 12, 32), AppTheme.successGreen);
 
     // 4. Başlangıç Referans Noktası (0.0m Origin Crosshair)
-    final startX = originX + (0.15 * pxPerMeter);
+    final startX = originX + (startWorldX * pxPerMeter);
     canvas.drawCircle(
       Offset(startX, centerY),
       4,

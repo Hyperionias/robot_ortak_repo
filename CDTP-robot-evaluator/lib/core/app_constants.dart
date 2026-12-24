@@ -32,6 +32,9 @@ class AppConstants {
   /// İleri ve geri hareket görevlerinde izin verilen maksimum mesafe (1.2 metre)
   static const double distanceMaxMeters = 1.2;
 
+  /// Uygulama içi simülasyonda robotun başlangıç konumu (canlı robotta 0)
+  static const double simStartXMeters = 0.15;
+
   /// Görev 3: İstasyon bölgesine girildikten sonra donanımsal şarjın algılanması için azami süre (5.0 sn)
   static const double chargeDetectMaxSeconds = 5.0;
 

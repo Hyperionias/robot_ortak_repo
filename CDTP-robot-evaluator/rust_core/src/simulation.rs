@@ -4,7 +4,7 @@ use chrono::Utc;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 
-use crate::constants::MAX_PITCH_FAIL_DEG;
+use crate::constants::{MAX_PITCH_FAIL_DEG, SIM_START_X};
 use crate::models::{round_to, RobotState, RobotTelemetry};
 
 const MAX_SPEED: f64 = 1.2;
@@ -61,7 +61,7 @@ impl RobotSimulationEngine {
             pitch_velocity: 0.0,
             roll: 0.0,
             yaw: 0.0,
-            position_x: 0.15,
+            position_x: SIM_START_X,
             position_y: 0.0,
             speed: 0.0,
             total_distance: 0.0,
@@ -129,7 +129,7 @@ impl RobotSimulationEngine {
             "CMD_LEFT" => self.set_input(0.0, -0.9, false),
             "CMD_RIGHT" => self.set_input(0.0, 0.9, false),
             "CMD_STOP" | "CMD_EMERGENCY_STOP" => self.set_input(0.0, 0.0, true),
-            "CMD_RESET" => self.reset(0.15, 0.0),
+            "CMD_RESET" => self.reset(SIM_START_X, 0.0),
             _ => {}
         }
     }

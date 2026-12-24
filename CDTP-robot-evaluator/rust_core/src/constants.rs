@@ -48,6 +48,9 @@ pub const APRILTAG_SIZE_CM: f64 = 8.0;
 pub const APRILTAG_SIZE_METERS: f64 = 0.08;
 pub const APRILTAG_DEFAULT_ID: usize = 0;
 
+/// Uygulama içi simülasyonda robotun başlangıç konumu (canlı robotta odometri 0'dan başlar)
+pub const SIM_START_X: f64 = 0.15;
+
 /// Puanlama sabitleri (Her alt test 5 puan)
 pub const POINTS_PER_SUBTEST: i32 = 5;
 pub const TOTAL_EVALUATION_SCORE: i32 = 20;

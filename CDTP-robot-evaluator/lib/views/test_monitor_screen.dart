@@ -224,6 +224,9 @@ class _TestMonitorScreenState extends State<TestMonitorScreen> {
           pose: _currentPose,
           isRecording: _visionService.isRecording,
           isConnected: _isConnected,
+          startX: _connectionService.currentMode == ConnectionMode.mockSimulation
+              ? AppConstants.simStartXMeters
+              : 0.0,
           onResetOrigin: () {
             if (!_isConnected) return;
             _visionService.resetTrackingOrigin(

@@ -39,3 +39,4 @@ flowchart LR
 5. **Telefon Tutuşu:** Hesaplar etikete göredir; yatay, ters yatay ve dikey tutuşta aynıdır. Kalibrasyondan sonra telefon oynatılmamalıdır. Çerçeve çizimi `previewRotation` kullanır.
 6. **Yaw İşareti:** Telemetride pozitif = SOL (firmware), görüntü ekseninde pozitif = SAĞ; dönüşüm `sync_with_telemetry` içindedir.
 7. **Adlandırma:** Dosya/sınıf adlarındaki `aruco` tarihseldir; kod ve config `AprilTag Tag36H11 ID:0` kullanır.
+8. **Telemetri Sıfır Noktası:** Kamera kapalıyken mesafe canlı modda 0 m'den, uygulama içi simülasyonda `SIM_START_X = 0.15` m'den ölçülür; `ffi.rs::set_mode` mod değişince ayarlar, kullanıcının "başlangıç" ayarı yeniden bağlanınca korunur.

@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::arbiter::MissionArbiter;
+use crate::constants::SIM_START_X;
 use crate::models::{
     EvaluationReport, MissionType, RobotTelemetry, TelemetryConnectionStatus, VisionSource,
     WifiTransportProtocol,
@@ -91,6 +92,18 @@ impl RobotCoreEngine {
                 frames.len(),
             )
         }
+    }
+
+    /// Telemetri mesafesinin sıfır noktası moda bağlıdır: robotun odometrisi 0'dan,
+    /// uygulama içi simülasyon `SIM_START_X` konumundan başlar. Mod değişmedikçe
+    /// kullanıcının ayarladığı başlangıç noktası korunur.
+    pub fn set_mode(&mut self, mode: ConnectionMode) {
+        if self.mode == mode {
+            return;
+        }
+        self.mode = mode;
+        let start_x = if mode == ConnectionMode::MockSimulation { SIM_START_X } else { 0.0 };
+        self.vision.set_telemetry_origin(start_x, 0.0);
     }
 
     pub fn process_incoming_telemetry(&mut self, t: RobotTelemetry, world_y: f64) {
@@ -291,7 +304,7 @@ pub unsafe extern "C" fn robot_core_connect_real(
         engine.host = h.clone();
         engine.port = port;
         engine.protocol = proto;
-        engine.mode = ConnectionMode::LiveWebSocket;
+        engine.set_mode(ConnectionMode::LiveWebSocket);
         engine.simulation.is_running = false;
         engine.connection_status = TelemetryConnectionStatus::Connecting;
         engine
@@ -333,7 +346,7 @@ pub unsafe extern "C" fn robot_core_connect_simulation(ptr: *mut RobotCoreEngine
     catch_unwind(AssertUnwindSafe(|| {
         let engine = &mut *ptr;
         engine.transport.disconnect();
-        engine.mode = ConnectionMode::MockSimulation;
+        engine.set_mode(ConnectionMode::MockSimulation);
         engine.vision.set_source(VisionSource::TelemetryDerived);
         engine.simulation.is_running = true;
         engine.connection_status = TelemetryConnectionStatus::Connected;
@@ -357,7 +370,7 @@ pub unsafe extern "C" fn robot_core_disconnect(ptr: *mut RobotCoreEngine) -> *mu
         let engine = &mut *ptr;
         engine.transport.disconnect();
         engine.simulation.is_running = false;
-        engine.mode = ConnectionMode::LiveWebSocket;
+        engine.set_mode(ConnectionMode::LiveWebSocket);
         engine.connection_status = TelemetryConnectionStatus::Disconnected;
         engine
             .telemetry_state
@@ -410,7 +423,7 @@ pub unsafe extern "C" fn robot_core_sim_control(
     catch_unwind(AssertUnwindSafe(|| {
         let engine = &mut *ptr;
         match cstr_to_str(action).unwrap_or("input") {
-            "reset" => engine.simulation.reset(0.15, 0.0),
+            "reset" => engine.simulation.reset(SIM_START_X, 0.0),
             "reset_at" => engine.simulation.reset(forward, turn),
             "impulse" => engine.simulation.apply_impulse(impulse_deg),
             "fall" => engine.simulation.trigger_fall(),

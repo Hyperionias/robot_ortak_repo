@@ -224,9 +224,9 @@ impl AprilTagVisionTracker {
             frame_counter: 0,
             processed_frames: 0,
             detected_frames: 0,
-            origin_world_x: 0.15,
+            origin_world_x: 0.0,
             origin_world_y: 0.0,
-            prev_world_x: 0.15,
+            prev_world_x: 0.0,
             prev_world_y: 0.0,
             prev_heading_deg: 0.0,
             prev_frame_ts_ms: 0,
@@ -287,6 +287,14 @@ impl AprilTagVisionTracker {
         self.frame_counter = 0;
     }
 
+    /// Telemetriden türetilen mesafenin başlangıç noktası (kamera orijinini etkilemez).
+    pub fn set_telemetry_origin(&mut self, x: f64, y: f64) {
+        self.origin_world_x = x;
+        self.origin_world_y = y;
+        self.prev_world_x = x;
+        self.prev_world_y = y;
+    }
+
     pub fn reset_origin(&mut self, current_world_x: Option<f64>, current_world_y: Option<f64>) {
         if self.source == VisionSource::ApriltagCamera {
             self.cam_origin_px = self.cam_last_center_px;
@@ -305,7 +313,7 @@ impl AprilTagVisionTracker {
             self.latest_pose
                 .as_ref()
                 .map(|p| p.world_x)
-                .unwrap_or(0.15)
+                .unwrap_or(self.origin_world_x)
         });
         self.origin_world_y = current_world_y.unwrap_or_else(|| {
             self.latest_pose
