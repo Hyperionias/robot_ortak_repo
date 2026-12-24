@@ -17,7 +17,7 @@
 ## [2026-12-24] Canlı Modda 0,15 m Mesafe Kayması Giderildi
 - **Değişen Düğümler:** `rust:vision`, `rust:ffi`, `rust:simulation`, `rust:constants`, `dart:core/app_constants`, `dart:widget/camera_view`, `dart:view/test_monitor_screen`
 - **Özet:** Kamera kapalıyken telemetri mesafesinin sıfırı uygulama içi simülasyonun başlangıcıydı (0,15 m); canlı robotta 1,00 m sürüş 0,85 m ölçülüyordu (Görev 1 ve 4). Sıfır noktası artık moda bağlı: canlı 0, simülasyon `SIM_START_X`. `librobot_core.so` (arm64) yeniden derlendi.
-- **Doğrulama:** `graph_tool.py --verify` (PASS), `cargo test` 23/23, `flutter test` 30/30, PC simülatörü uçtan uca 22/22, release APK derlendi. Düzeltilmiş uygulama telefona henüz kurulmadı.
+- **Doğrulama:** `graph_tool.py --verify` (PASS), `cargo test` 23/23, `flutter test` 30/30, PC simülatörü uçtan uca 22/22, release APK derlendi. Telefonda PC simülatörüyle denendi: 0 / 0,5 / 1,5 m doğru okundu. Gerçek robotla denenmedi.
 
 ## [2026-12-24] Yeni Eldiven: Alıcı Robotun Kendisi
 - **Değişen Düğümler:** yok (uygulama kodu değişmedi; `twip_firmware` ve `cdtp_eldiven` graf dışındadır)
