@@ -2,8 +2,8 @@
 #include "config.h"
 
 void IrDocking::begin() {
-    pinMode(Pins::IR_DOCK_L, INPUT);
-    pinMode(Pins::IR_DOCK_R, INPUT);
+    pinMode(Pins::IR_DOCK_L, INPUT_PULLUP);
+    pinMode(Pins::IR_DOCK_R, INPUT_PULLUP);
     pinMode(Pins::CHG_STAT,  INPUT_PULLUP);
 }
 

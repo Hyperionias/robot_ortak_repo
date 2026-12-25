@@ -83,8 +83,8 @@ void MotorDriver::applyTorque(float T_sum, float T_diff, const StateVector& st, 
     float V_L_raw = (R_MOT / KT_EFF) * T_L_cmd + KE_MOT * GEAR_RATIO * w_rel_L;
     float V_R_raw = (R_MOT / KT_EFF) * T_R_cmd + KE_MOT * GEAR_RATIO * w_rel_R;
 
-    float compL = V_COMP * tanhf(V_L_raw / V_COMP_SLOPE);
-    float compR = V_COMP * tanhf(V_R_raw / V_COMP_SLOPE);
+    float compL = V_COMP_L * tanhf(V_L_raw / V_COMP_SLOPE);
+    float compR = V_COMP_R * tanhf(V_R_raw / V_COMP_SLOPE);
     float V_L = V_L_raw + compL;
     float V_R = V_R_raw + compR;
 

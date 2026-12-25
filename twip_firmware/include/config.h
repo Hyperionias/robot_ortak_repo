@@ -8,7 +8,7 @@
 
 // Ozellik bayraklari
 #define ENABLE_FRAME_HMAC    1
-#define ENABLE_AUTO_IR_DOCK  1
+#define ENABLE_AUTO_IR_DOCK  0
 #define ENABLE_VBAT_ADC      0
 
 namespace Pins {
@@ -17,14 +17,16 @@ namespace Pins {
     constexpr uint8_t I2C_SCL = 22;
 
     // Motor Surucu - BTS7960B (Guvenli PWM cikislari)
-    constexpr uint8_t MOT_L_RPWM = 25;
-    constexpr uint8_t MOT_L_LPWM = 26;
-    constexpr uint8_t MOT_R_RPWM = 27;
-    constexpr uint8_t MOT_R_LPWM = 32;
+    constexpr uint8_t MOT_L_RPWM = 32;
+    constexpr uint8_t MOT_L_LPWM = 27;
+    // B14 (24.12): sag motor +V'ta geri donuyordu -> RPWM/LPWM pinleri yer degistirdi.
+    // BTS sag surucu: RPWM girisi GPIO32'ye, LPWM girisi GPIO27'ye baglidir.
+    constexpr uint8_t MOT_R_RPWM = 25;
+    constexpr uint8_t MOT_R_LPWM = 26;
 
     // Enkoderler - 1320 PPR Quadrature (Dahili pull-up destekli)
-    constexpr uint8_t ENC_L_A = 18;
-    constexpr uint8_t ENC_L_B = 19;
+    constexpr uint8_t ENC_L_A = 19;
+    constexpr uint8_t ENC_L_B = 18;
     constexpr uint8_t ENC_R_A = 23;
     constexpr uint8_t ENC_R_B = 4;
 
@@ -42,6 +44,7 @@ namespace Timing {
     constexpr uint32_t TELEM_MS           = 1000;     // 1 Hz telemetri
     constexpr uint32_t TELEMETRY_MS       = TELEM_MS; // Uyumlu takma ad
     constexpr uint32_t TELEM_EVENT_MIN_MS = 250;      // Olay tabanli hizli telemetri alt siniri
+    constexpr uint32_t GLOVE_TIMEOUT_MS   = 300;      // Eldiven ESP-NOW failsafe suresi
     constexpr uint8_t  CHG_DEBOUNCE_TICKS = 10;       // CHG 50 ms ayni kalmadan durum degismez (motor PWM gurultusu)
 }
 
@@ -68,8 +71,13 @@ namespace RobotParams {
 
     // Olu bolge telafisi (V_COMP / V_COMP_SLOPE <= 2 kurali)
     // NOT: 1.7 / 0.6 SIL modelinden (olculen V_dead ~1.7 V) alindi, tezgahta dogrulanmadi (B14).
-    constexpr float V_COMP          = 1.7f;     // V
-    constexpr float V_COMP_SLOPE    = 0.6f;     // V
+    // B14 (24.12) olcumu (tekerlekler havada): ilk tick sol ~1.95-2.0 V, sag ~1.70-1.75 V.
+    // Yerde (yukle) esik 0.2-0.5 V yukselebilir; T8'de yeniden ayarlanir.
+    constexpr float V_COMP_L        = 1.60f;    // V (sol motor)
+    constexpr float V_COMP_R        = 1.40f;    // V (sag motor)
+    constexpr float V_COMP_SLOPE    = 0.80f;     // V
+
+    constexpr float THETA_TRIM_RAD  = 2.7f * DEG_TO_RAD; // gercek denge acisi
 
     // Guvenlik ve durum limitleri
     constexpr float MAX_TILT_RAD      = 14.0f * DEG_TO_RAD;
@@ -102,9 +110,7 @@ namespace LQRGains {
 }
 
 namespace GloveConfig {
-    // cdtp_eldiven/Eldiven/Ortak.h ile ayni olmali: VERICI ve ALICI.
-    // ROBOT_STA_MAC eski (bos) alici ESP'nin adresidir; robot acilista bu adresi alir.
-    // O kart artik CALISTIRILMAMALI, yoksa ayni adresli iki cihaz olur.
+    // Yalniz bu MAC'ten gelen eldiven paketi kabul edilir. Tum baytlar 0 = filtre kapali.
     constexpr uint8_t GLOVE_MAC[6]     = { 0x84, 0xC7, 0xBB, 0xFC, 0xA3, 0x78 };
     constexpr uint8_t ROBOT_STA_MAC[6] = { 0x48, 0xF6, 0xEE, 0x11, 0x5B, 0xF0 };
 }

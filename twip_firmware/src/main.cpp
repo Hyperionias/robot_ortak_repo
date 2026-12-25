@@ -1,4 +1,4 @@
-﻿#include <Arduino.h>
+#include <Arduino.h>
 #include <math.h>
 #include <string.h>
 #include "config.h"
@@ -10,6 +10,7 @@
 #include "ir_docking.h"
 #include "telemetry.h"
 #include "wifi_link.h"
+#include <esp_timer.h>
 
 ImuEstimator  imu;
 EncoderOdom   odom;
@@ -59,6 +60,13 @@ void loop() {
 
     if (imu.isHealthy()) {
         imu.update(dt);
+    } else {
+        static uint32_t lastImuRetryMs = 0;
+        if (millis() - lastImuRetryMs > 500) {   // IMU koptuysa 0.5 s'de bir hatti kurtar ve dene
+            lastImuRetryMs = millis();
+            imu.recoverBus();
+            imu.update(dt);
+        }
     }
     odom.update(dt);
 
@@ -122,6 +130,14 @@ uint16_t    balanceTicks       = 0;
 uint16_t    irSeenTicks        = 0;
 uint16_t    irLostTicks        = 0;
 bool        autoDockArmed      = true;
+
+// Dongu 30 ms'den uzun takilirsa motorlari bagimsiz zamanlayici keser
+volatile uint32_t g_loopUs = 0;
+volatile uint32_t g_imuUs  = 0;
+static void motorGuard(void*) {
+    uint32_t last = g_loopUs;
+    if (last != 0 && (uint32_t)(micros() - last) > 30000) motors.stopAll();
+}
 
 // CHG sinyali (yazilim yalniz okur; 50 ms kararlilik ister)
 bool        chgStable          = false;
@@ -325,6 +341,11 @@ void setup() {
     lastLoopUs        = micros();
     lastTelemMs       = millis();
     lastUrgentTelemMs = millis();
+    esp_timer_create_args_t ga = {};
+    ga.callback = motorGuard;
+    ga.name     = "guard";
+    esp_timer_handle_t gh = nullptr;
+    if (esp_timer_create(&ga, &gh) == ESP_OK) esp_timer_start_periodic(gh, 10000);
 }
 
 void loop() {
@@ -334,11 +355,24 @@ void loop() {
     }
     float dt = (nowUs - lastLoopUs) * 1e-6f;
     lastLoopUs = nowUs;
+    g_loopUs = nowUs;
     uint32_t nowMs = millis();
 
-    if (dt > Timing::MAX_DT_SEC) {
-        motors.stopAll();
-        robotMode = RobotMode::FAULT;
+    {
+        static uint8_t  overrunCount = 0;
+        static uint16_t okTicks      = 0;
+        if (dt > Timing::MAX_DT_SEC) {
+            overrunCount++;
+            okTicks = 0;
+            if (dt > 0.050f || overrunCount >= 3) {
+                motors.stopAll();
+                robotMode = RobotMode::FAULT;
+                Serial.printf("FAULT: dongu suresi asildi | dongu:%.0f ms imu:%.0f ms\n", dt * 1000.0f, g_imuUs / 1000.0f);
+            }
+        } else if (overrunCount > 0 && ++okTicks >= 200) {
+            overrunCount = 0;
+            okTicks = 0;
+        }
     }
 
     if (imu.isHealthy()) {
@@ -346,7 +380,8 @@ void loop() {
     }
     odom.update(dt);
 
-    state.theta     = imu.getTheta();
+    g_imuUs = micros() - nowUs;
+    state.theta     = imu.getTheta() - RobotParams::THETA_TRIM_RAD;
     state.theta_dot = imu.getThetaDot();
     state.x         = odom.getX()    + RobotParams::WHEEL_RADIUS * state.theta;
     state.x_dot     = odom.getXDot() + RobotParams::WHEEL_RADIUS * state.theta_dot;

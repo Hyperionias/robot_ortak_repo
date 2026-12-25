@@ -37,6 +37,7 @@ QueueHandle_t s_telemQueue = nullptr;
 
 portMUX_TYPE  s_gloveMux   = portMUX_INITIALIZER_UNLOCKED;
 GloveReceiver s_gloveRx;
+volatile uint32_t s_eldRx = 0, s_eldOk = 0;
 
 WiFiServer    s_server(WifiConfig::SERVER_PORT);
 WiFiClient    s_client;
@@ -52,11 +53,12 @@ int64_t       s_packetCounter = 0;
 uint8_t       s_prevGloveCmd = GLOVE_DUR;
 
 void onEspNowData(const uint8_t* mac, const uint8_t* data, int len) {
+    s_eldRx = s_eldRx + 1;
     if (!mac || memcmp(mac, GloveConfig::GLOVE_MAC, 6) != 0) return;
     GlovePacket p;
     if (!GloveReceiver::decode(data, len, p)) return;
     portENTER_CRITICAL(&s_gloveMux);
-    s_gloveRx.accept(p, millis());
+    if (s_gloveRx.accept(p, millis())) s_eldOk = s_eldOk + 1;
     portEXIT_CRITICAL(&s_gloveMux);
 }
 
@@ -252,6 +254,12 @@ void WifiLink::taskEntry(void* param) {
 void WifiLink::taskLoop() {
     for (;;) {
         pollServerClient();
+        static uint32_t dbgMs = 0;
+        if (millis() - dbgMs >= 2000) {
+            dbgMs = millis();
+            Serial.printf("AG tel:%d app:%d ws:%d eld:%lu/%lu durum:%d imu:%d\n", (int)WiFi.softAPgetStationNum(),
+                          (int)s_clientConnectedFlag, (int)s_clientIsWs, (unsigned long)s_eldOk, (unsigned long)s_eldRx, (int)s_gloveRx.mailbox().packet.durum, (int)s_gloveRx.mailbox().packet.saglik);
+        }
 
         ReplyMsg reply = {};
         while (s_replyQueue && xQueueReceive(s_replyQueue, &reply, 0) == pdTRUE) {

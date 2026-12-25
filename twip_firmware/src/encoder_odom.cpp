@@ -19,7 +19,7 @@ void IRAM_ATTR EncoderOdom::isrLeft() {
     uint8_t curr = ((uint8_t)gpio_get_level((gpio_num_t)Pins::ENC_L_A) << 1) |
                     (uint8_t)gpio_get_level((gpio_num_t)Pins::ENC_L_B);
     uint8_t idx  = (_prevL << 2) | curr;
-    _ticksL += QEM[idx];
+    _ticksL += QEM[idx]; // B14 (24.12): sol enkoder ileri donuste negatif sayiyordu -> isaret cevrildi
     _prevL   = curr;
 }
 
@@ -92,4 +92,4 @@ void EncoderOdom::update(float dt) {
     constexpr float ALPHA_VEL = 0.50f;
     _xDot   = ALPHA_VEL * _xDot   + (1.0f - ALPHA_VEL) * rawXDot;
     _psiDot = ALPHA_VEL * _psiDot + (1.0f - ALPHA_VEL) * rawPsiDot;
-}
+}

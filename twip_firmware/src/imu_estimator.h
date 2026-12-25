@@ -7,6 +7,7 @@ public:
     void    calibrateGyro(uint16_t samples = 400);
     void    update(float dt);
     void    scanI2C();
+    void    recoverBus();   // I2C hatti kurtarma (SCL darbeleri + Wire yeniden baslat)
 
     float   getTheta()    const { return _theta; }
     float   getThetaDot() const { return _thetaDot; }
@@ -24,4 +25,5 @@ private:
     float   _thetaDot  = 0.0f;
     float   _gyroBiasY = 0.0f;
     bool    _healthy   = false;
-};
+    uint8_t _failCount = 0;     // ardisik okuma hatasi sayisi
+};
